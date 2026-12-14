@@ -1,0 +1,149 @@
+import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react'
+import type { Session } from '@supabase/supabase-js'
+import { supabase } from './supabase'
+import { FLOWS } from './flows'
+import { makePlan, type Plan } from './plan'
+import { today } from './dates'
+import type { Flow, Idea, Skip, Status, Step, Video } from './types'
+
+interface Store {
+  session: Session | null
+  loading: boolean
+  error: string | null
+  videos: Video[]
+  steps: Step[]
+  skips: Skip[]
+  ideas: Idea[]
+  plan: Plan
+  reload: () => Promise<void>
+  addVideo: (v: { title: string; flow: Flow; publish_date: string | null; status: Status; idea_id?: string | null; notes?: string | null }) => Promise<string | null>
+  updateVideo: (id: string, patch: Partial<Video>) => Promise<string | null>
+  deleteVideo: (id: string) => Promise<void>
+  toggleStep: (step: Step) => Promise<void>
+  skipToday: (reason: string, note?: string) => Promise<void>
+  undoSkip: (day: string) => Promise<void>
+  addIdea: (i: Omit<Idea, 'id' | 'created_on' | 'video_id'>) => Promise<void>
+  deleteIdea: (id: string) => Promise<void>
+  linkIdea: (ideaId: string, videoId: string) => Promise<void>
+}
+
+const Ctx = createContext<Store | null>(null)
+export const useStore = () => {
+  const s = useContext(Ctx)
+  if (!s) throw new Error('useStore fuera de StoreProvider')
+  return s
+}
+
+const nice = (msg: string) =>
+  /videos_una_tablet/.test(msg) ? 'Ya tienes un vídeo en la tablet. Prográmalo (o sácalo) antes de meter otro.' : msg
+
+export function StoreProvider({ children }: { children: ReactNode }) {
+  const [session, setSession] = useState<Session | null>(null)
+  const [ready, setReady] = useState(false)
+  const [loading, setLoading] = useState(true)
+  const [error, setError] = useState<string | null>(null)
+  const [videos, setVideos] = useState<Video[]>([])
+  const [steps, setSteps] = useState<Step[]>([])
+  const [skips, setSkips] = useState<Skip[]>([])
+  const [ideas, setIdeas] = useState<Idea[]>([])
+
+  useEffect(() => {
+    supabase.auth.getSession().then(({ data }) => { setSession(data.session); setReady(true) })
+    const { data } = supabase.auth.onAuthStateChange((_e, s) => setSession(s))
+    return () => data.subscription.unsubscribe()
+  }, [])
+
+  const reload = useCallback(async () => {
+    if (!session) { setLoading(false); return }
+    setLoading(true); setError(null)
+    const [v, s, k, i] = await Promise.all([
+      supabase.from('videos').select('*').order('publish_date', { ascending: true, nullsFirst: false }),
+      supabase.from('steps').select('*').order('idx'),
+      supabase.from('skips').select('*').gte('day', today()),
+      supabase.from('ideas').select('*').order('created_at', { ascending: false }),
+    ])
+    const err = v.error || s.error || k.error || i.error
+    if (err) setError(err.message)
+    setVideos((v.data ?? []) as Video[])
+    setSteps((s.data ?? []) as Step[])
+    setSkips((k.data ?? []) as Skip[])
+    setIdeas((i.data ?? []) as Idea[])
+    setLoading(false)
+  }, [session])
+
+  useEffect(() => { if (ready) reload() }, [ready, reload])
+
+  // Al volver a la app (o cambiar de día) se recalcula todo
+  useEffect(() => {
+    const on = () => { if (document.visibilityState === 'visible') reload() }
+    document.addEventListener('visibilitychange', on)
+    return () => document.removeEventListener('visibilitychange', on)
+  }, [reload])
+
+  const plan = useMemo(() => makePlan(videos, steps, skips), [videos, steps, skips])
+
+  const addVideo: Store['addVideo'] = async ({ title, flow, publish_date, status, idea_id = null, notes = null }) => {
+    const kind = flow === 'short' ? 'short' : 'largo'
+    const { data, error } = await supabase.from('videos').insert({ title, flow, kind, publish_date, status, idea_id, notes }).select().single()
+    if (error) return nice(error.message)
+    const rows = FLOWS[flow].map((s, idx) => ({ video_id: data.id, idx, name: s.name, size: s.size }))
+    const r2 = await supabase.from('steps').insert(rows)
+    if (r2.error) return r2.error.message
+    if (idea_id) await supabase.from('ideas').update({ video_id: data.id }).eq('id', idea_id)
+    await reload()
+    return null
+  }
+
+  const updateVideo: Store['updateVideo'] = async (id, patch) => {
+    const { error } = await supabase.from('videos').update(patch).eq('id', id)
+    if (error) return nice(error.message)
+    setVideos((vs) => vs.map((v) => (v.id === id ? { ...v, ...patch } : v)))
+    return null
+  }
+
+  const deleteVideo = async (id: string) => {
+    await supabase.from('videos').delete().eq('id', id)
+    await reload()
+  }
+
+  const toggleStep = async (step: Step) => {
+    const done_at = step.done_at ? null : new Date().toISOString()
+    setSteps((ss) => ss.map((s) => (s.id === step.id ? { ...s, done_at } : s)))
+    const { error } = await supabase.from('steps').update({ done_at }).eq('id', step.id)
+    if (error) { setError(error.message); return }
+    // Último paso hecho → programado 🎉
+    const rest = steps.filter((s) => s.video_id === step.video_id && s.id !== step.id)
+    const video = videos.find((v) => v.id === step.video_id)
+    if (video && done_at && rest.every((s) => s.done_at) && (video.status === 'en_curso' || video.status === 'tablet')) {
+      await updateVideo(video.id, { status: 'programado' })
+    }
+  }
+
+  const skipToday = async (reason: string, note?: string) => {
+    await supabase.from('skips').upsert({ day: today(), reason, note: note || null }, { onConflict: 'user_id,day' })
+    await reload()
+  }
+  const undoSkip = async (day: string) => {
+    await supabase.from('skips').delete().eq('day', day)
+    await reload()
+  }
+
+  const addIdea: Store['addIdea'] = async (i) => {
+    await supabase.from('ideas').insert(i)
+    await reload()
+  }
+  const deleteIdea = async (id: string) => {
+    await supabase.from('ideas').delete().eq('id', id)
+    setIdeas((is) => is.filter((x) => x.id !== id))
+  }
+  const linkIdea = async (ideaId: string, videoId: string) => {
+    await supabase.from('ideas').update({ video_id: videoId }).eq('id', ideaId)
+    await reload()
+  }
+
+  const value: Store = {
+    session, loading: !ready || loading, error, videos, steps, skips, ideas, plan, reload,
+    addVideo, updateVideo, deleteVideo, toggleStep, skipToday, undoSkip, addIdea, deleteIdea, linkIdea,
+  }
+  return <Ctx.Provider value={value}>{children}</Ctx.Provider>
+}

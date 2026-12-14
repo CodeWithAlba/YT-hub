@@ -1,0 +1,86 @@
+import { useState } from 'react'
+import { Plus, Trash } from '@phosphor-icons/react'
+import { useStore } from '../lib/store'
+import { short } from '../lib/dates'
+import { Sheet } from '../components/Sheet'
+import { VideoForm } from '../components/VideoForm'
+import type { Idea } from '../lib/types'
+
+const FORMATS = ['Vídeo largo', 'Short', 'Serie']
+const SEASONS = ['Cualquiera', 'Primavera', 'Verano', 'Otoño', 'Invierno']
+
+/** Banco de ideas: fecha, idea, inspiración, formato y estación */
+export function Ideas() {
+  const { ideas, deleteIdea } = useStore()
+  const [adding, setAdding] = useState(false)
+  const [toVideo, setToVideo] = useState<Idea | null>(null)
+  const free = ideas.filter((i) => !i.video_id)
+  const used = ideas.filter((i) => i.video_id)
+
+  const card = (i: Idea) => (
+    <article key={i.id} className="card" style={{ gap: 10 }}>
+      <div className="between" style={{ alignItems: 'flex-start' }}>
+        <b style={{ fontSize: 16 }}>{i.idea}</b>
+        <button className="btn ghost sm" onClick={() => confirm('¿Borrar esta idea?') && deleteIdea(i.id)} aria-label="Borrar idea"><Trash size={16} /></button>
+      </div>
+      {i.inspiration && <p className="muted small" style={{ margin: 0 }}>Inspiración: {i.inspiration}</p>}
+      <div className="row wrap">
+        <span className="pill">{short(i.created_on)}</span>
+        {i.format && <span className="pill accent">{i.format}</span>}
+        {i.season && i.season !== 'Cualquiera' && <span className="pill">{i.season}</span>}
+        {i.video_id ? <span className="pill ok">Ya es vídeo ✓</span>
+          : <button className="btn secondary sm" onClick={() => setToVideo(i)}>Convertir en vídeo</button>}
+      </div>
+    </article>
+  )
+
+  return (
+    <>
+      <header className="stack" style={{ gap: 6 }}>
+        <p className="eyebrow">Banco de ideas</p>
+        <h1 className="h1">Ideas</h1>
+      </header>
+      {!ideas.length && <p className="note">Aquí acabarán las ideas que le mandes a Claude por audio. También puedes apuntar una tú.</p>}
+      {free.map(card)}
+      {used.length > 0 && <h2 className="h2" style={{ marginTop: 8 }}>Ya convertidas</h2>}
+      {used.map(card)}
+      <button className="fab" onClick={() => setAdding(true)} aria-label="Nueva idea"><Plus size={26} weight="bold" /></button>
+      {adding && <IdeaForm onClose={() => setAdding(false)} />}
+      {toVideo && <VideoForm idea={toVideo} onClose={() => setToVideo(null)} />}
+    </>
+  )
+}
+
+function IdeaForm({ onClose }: { onClose: () => void }) {
+  const { addIdea } = useStore()
+  const [idea, setIdea] = useState('')
+  const [inspiration, setInspiration] = useState('')
+  const [format, setFormat] = useState(FORMATS[0])
+  const [season, setSeason] = useState(SEASONS[0])
+  const [busy, setBusy] = useState(false)
+  const save = async (e: React.FormEvent) => {
+    e.preventDefault(); setBusy(true)
+    await addIdea({ idea: idea.trim(), inspiration: inspiration.trim() || null, format, season })
+    setBusy(false); onClose()
+  }
+  return (
+    <Sheet onClose={onClose} label="Nueva idea">
+      <form className="stack" style={{ gap: 16 }} onSubmit={save}>
+        <h2 className="h2">Nueva idea</h2>
+        <label className="field">Idea
+          <textarea required value={idea} onChange={(e) => setIdea(e.target.value)} placeholder="Reset de primavera: flores y decorar la casa" />
+        </label>
+        <label className="field">Inspiración (opcional)
+          <input value={inspiration} onChange={(e) => setInspiration(e.target.value)} placeholder="Un vídeo de Clarisse…" />
+        </label>
+        <label className="field">Formato
+          <select value={format} onChange={(e) => setFormat(e.target.value)}>{FORMATS.map((f) => <option key={f}>{f}</option>)}</select>
+        </label>
+        <label className="field">Estación
+          <select value={season} onChange={(e) => setSeason(e.target.value)}>{SEASONS.map((f) => <option key={f}>{f}</option>)}</select>
+        </label>
+        <button className="btn" disabled={busy || !idea.trim()}>Guardar idea</button>
+      </form>
+    </Sheet>
+  )
+}
