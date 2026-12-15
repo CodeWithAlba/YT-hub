@@ -1,56 +1,103 @@
-import { useState } from 'react'
+import { useRef, useState } from 'react'
+import { CaretLeft, CaretRight, Check } from '@phosphor-icons/react'
 import { useStore } from '../lib/store'
 import { DAY_KIND } from '../lib/plan'
-import { addDays, dayName, isoDow, parse, short, today } from '../lib/dates'
+import { addDays, iso, isoDow, nice, parse, today } from '../lib/dates'
 import { VideoSheet } from '../components/VideoSheet'
-import type { Video } from '../lib/types'
+import { VideoPill } from '../components/Bits'
+import { videoColor, type Video } from '../lib/types'
 
-/** Las próximas 4 semanas: qué paso cae cada día y qué sale cada domingo */
-export function Calendario() {
-  const { plan, videos, skips } = useStore()
-  const [open, setOpen] = useState<Video | null>(null)
+const MESES = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre']
+const DOW = ['L', 'M', 'X', 'J', 'V', 'S', 'D']
+
+/** Calendario de verdad: verde = sale vídeo, aro rosa = toca editar. Toca un día para ver el detalle. */
+export function Calendario({ initialDay }: { initialDay?: string }) {
+  const { plan, videos, skips, toggleStep } = useStore()
   const t = today()
-  const days = Array.from({ length: 28 }, (_, i) => addDays(t, i))
-  const weeks: string[][] = []
-  for (const d of days) { if (!weeks.length || isoDow(d) === 1) weeks.push([]); weeks[weeks.length - 1].push(d) }
+  const [sel, setSel] = useState(initialDay ?? t)
+  const [month, setMonth] = useState(() => { const d = parse(initialDay ?? t); return new Date(d.getFullYear(), d.getMonth(), 1) })
+  const [open, setOpen] = useState<Video | null>(null)
+  const touch = useRef<number | null>(null)
+
+  const shift = (n: number) => setMonth((m) => new Date(m.getFullYear(), m.getMonth() + n, 1))
+  const first = iso(month)
+  const start = addDays(first, 1 - isoDow(first))
+  const days = Array.from({ length: 42 }, (_, i) => addDays(start, i))
+  const weeks = days[35] && parse(days[35]).getMonth() !== month.getMonth() ? days.slice(0, 35) : days
+
+  const pubOn = (d: string) => videos.filter((v) => v.publish_date === d)
+  const deadlineOn = (d: string) => videos.filter((v) => v.publish_date && addDays(v.publish_date, -2) === d && (v.status === 'en_curso' || v.status === 'tablet'))
+
+  const slots = plan.byDay.get(sel) ?? []
+  const skip = skips.find((s) => s.day === sel)
+  const out = pubOn(sel)
+  const dl = deadlineOn(sel)
 
   return (
     <>
       <header className="stack" style={{ gap: 6 }}>
-        <p className="eyebrow">Próximas 4 semanas</p>
+        <p className="eyebrow">Tu plan</p>
         <h1 className="h1">Calendario</h1>
       </header>
-      {weeks.map((w) => (
-        <section key={w[0]} className="card" style={{ gap: 0 }}>
-          <p className="eyebrow" style={{ marginBottom: 4 }}>Semana del {short(w[0])}</p>
-          {w.map((d) => {
-            const slots = plan.byDay.get(d) ?? []
-            const out = videos.filter((v) => v.publish_date === d)
-            const deadline = videos.filter((v) => v.publish_date && addDays(v.publish_date, -2) === d && (v.status === 'en_curso' || v.status === 'tablet'))
-            const skip = skips.find((s) => s.day === d)
-            if (!slots.length && !out.length && !skip && !deadline.length) return null
+
+      <section className="card" style={{ gap: 12 }}
+        onTouchStart={(e) => { touch.current = e.touches[0].clientX }}
+        onTouchEnd={(e) => { if (touch.current === null) return; const dx = e.changedTouches[0].clientX - touch.current; if (Math.abs(dx) > 60) shift(dx < 0 ? 1 : -1); touch.current = null }}>
+        <div className="cal-head">
+          <button className="icon-btn" onClick={() => shift(-1)} aria-label="Mes anterior"><CaretLeft size={18} /></button>
+          <h2 className="h2" style={{ textTransform: 'capitalize' }}>{MESES[month.getMonth()]} {month.getFullYear()}</h2>
+          <button className="icon-btn" onClick={() => shift(1)} aria-label="Mes siguiente"><CaretRight size={18} /></button>
+        </div>
+        <div className="cal-grid">
+          {DOW.map((d) => <span key={d} className="cal-dow">{d}</span>)}
+          {weeks.map((d) => {
+            const sl = plan.byDay.get(d) ?? []
+            const pub = pubOn(d).length > 0
+            const colors = [...new Set(sl.map((s) => videoColor(s.video.id)))]
+            const cls = ['cal-day', parse(d).getMonth() !== month.getMonth() ? 'other' : '', pub ? 'pub' : sl.length ? 'edit' : '', d === t ? 'today' : '', d === sel ? 'sel' : ''].join(' ')
             return (
-              <div key={d} className={`day ${d === t ? 'today' : ''}`}>
-                <div className="date"><span className="muted small">{dayName(d).slice(0, 3)}</span><b>{parse(d).getDate()}</b></div>
-                <div className="stack" style={{ gap: 6, flex: 1, minWidth: 0 }}>
-                  {slots.length > 0 && <span className="muted small">{DAY_KIND[isoDow(d)] ?? 'Extra de finde (solo porque hace falta)'}</span>}
-                  {skip && <span className="pill">Hoy no · {skip.reason}</span>}
-                  {slots.map(({ step, video }) => (
-                    <button key={step.id} onClick={() => setOpen(video)} className="row" style={{ border: 'none', background: 'none', padding: 0, textAlign: 'left', cursor: 'pointer', fontSize: 15 }}>
-                      <span className="pill accent">{step.size === 'tarde' ? 'Tarde' : 'Ratito'}</span>
-                      <span style={{ minWidth: 0 }}>{step.name} <span className="muted">· {video.title}</span></span>
-                    </button>
-                  ))}
-                  {deadline.map((v) => <span key={v.id} className="small">{isoDow(d) === 5 ? '☕' : '⏰'} Dejar programado «{v.title}»</span>)}
-                  {out.map((v) => (
-                    <button key={v.id} onClick={() => setOpen(v)} className="pill ok wrap-pill" style={{ border: 'none', cursor: 'pointer' }}>📺 Sale «{v.title}»</button>
-                  ))}
-                </div>
-              </div>
+              <button key={d} className={cls} onClick={() => setSel(d)} aria-label={nice(d)} aria-pressed={d === sel}>
+                <span className="num">{parse(d).getDate()}</span>
+                <span className="dots">{colors.slice(0, 3).map((c) => <span key={c} style={{ background: c }} />)}</span>
+              </button>
             )
           })}
-        </section>
-      ))}
+        </div>
+        <div className="legend">
+          <span><i style={{ background: 'var(--ok)' }} />Sale vídeo</span>
+          <span><i style={{ boxShadow: 'inset 0 0 0 2px var(--accent)' }} />Toca editar</span>
+          <span className="muted">Los puntitos de color dicen de qué vídeo es</span>
+        </div>
+      </section>
+
+      {/* Detalle del día elegido */}
+      <section className="card" style={{ gap: 12 }}>
+        <div className="stack" style={{ gap: 4 }}>
+          {sel === t && <p className="eyebrow">Hoy</p>}
+          <h2 className="h2">{nice(sel).charAt(0).toUpperCase() + nice(sel).slice(1)}</h2>
+          {slots.length > 0 && <span className="muted small">{DAY_KIND[isoDow(sel)] ?? 'Extra de finde (solo porque hace falta)'}</span>}
+        </div>
+        {skip && <p className="note" style={{ margin: 0 }}>Hoy no · {skip.reason}{skip.note ? ` · ${skip.note}` : ''}</p>}
+        {out.map((v) => (
+          <button key={v.id} className="row" onClick={() => setOpen(v)} style={{ border: 'none', background: 'var(--ok-bg)', borderRadius: 14, padding: '10px 12px', textAlign: 'left', cursor: 'pointer', color: 'var(--ok)', fontWeight: 600 }}>
+            📺 Sale «{v.title}»
+          </button>
+        ))}
+        {dl.map((v) => <p key={v.id} className="small" style={{ margin: 0 }}>{isoDow(sel) === 5 ? '☕' : '⏰'} Dejar programado «{v.title}»</p>)}
+        {slots.map(({ step, video }) => (
+          <div key={step.id} className="row" style={{ alignItems: 'flex-start' }}>
+            <button className={`box ${step.done_at ? 'on' : ''}`} onClick={() => toggleStep(step)} aria-label={`Marcar ${step.name}`} style={{ background: step.done_at ? undefined : '#fff', cursor: 'pointer', marginTop: 2 }}>
+              {step.done_at && <Check size={16} weight="bold" />}
+            </button>
+            <div className="stack" style={{ gap: 6, minWidth: 0 }}>
+              <span style={{ fontSize: 15, fontWeight: 600 }}>{step.name}</span>
+              <span><VideoPill video={video} onClick={() => setOpen(video)} /></span>
+            </div>
+          </div>
+        ))}
+        {!slots.length && !out.length && !dl.length && !skip && <p className="muted" style={{ margin: 0 }}>Nada este día 🩷</p>}
+      </section>
+
       {open && <VideoSheet video={open} onClose={() => setOpen(null)} />}
     </>
   )

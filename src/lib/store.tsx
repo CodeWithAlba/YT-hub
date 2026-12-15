@@ -9,6 +9,11 @@ import type { Flow, Idea, Skip, Status, Step, Video } from './types'
 interface Store {
   session: Session | null
   loading: boolean
+  /** ya se han cargado los datos al menos una vez */
+  loaded: boolean
+  /** último paso marcado como hecho, para poder deshacer */
+  lastDone: Step | null
+  clearLastDone: () => void
   error: string | null
   videos: Video[]
   steps: Step[]
@@ -16,7 +21,7 @@ interface Store {
   ideas: Idea[]
   plan: Plan
   reload: () => Promise<void>
-  addVideo: (v: { title: string; flow: Flow; publish_date: string | null; status: Status; idea_id?: string | null; notes?: string | null }) => Promise<string | null>
+  addVideo: (v: { title: string; description?: string | null; flow: Flow; publish_date: string | null; status: Status; idea_id?: string | null; notes?: string | null }) => Promise<string | null>
   updateVideo: (id: string, patch: Partial<Video>) => Promise<string | null>
   deleteVideo: (id: string) => Promise<void>
   toggleStep: (step: Step) => Promise<void>
@@ -41,6 +46,8 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   const [session, setSession] = useState<Session | null>(null)
   const [ready, setReady] = useState(false)
   const [loading, setLoading] = useState(true)
+  const [loaded, setLoaded] = useState(false)
+  const [lastDone, setLastDone] = useState<Step | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [videos, setVideos] = useState<Video[]>([])
   const [steps, setSteps] = useState<Step[]>([])
@@ -69,6 +76,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     setSkips((k.data ?? []) as Skip[])
     setIdeas((i.data ?? []) as Idea[])
     setLoading(false)
+    setLoaded(true)
   }, [session])
 
   useEffect(() => { if (ready) reload() }, [ready, reload])
@@ -82,9 +90,9 @@ export function StoreProvider({ children }: { children: ReactNode }) {
 
   const plan = useMemo(() => makePlan(videos, steps, skips), [videos, steps, skips])
 
-  const addVideo: Store['addVideo'] = async ({ title, flow, publish_date, status, idea_id = null, notes = null }) => {
+  const addVideo: Store['addVideo'] = async ({ title, description = null, flow, publish_date, status, idea_id = null, notes = null }) => {
     const kind = flow === 'short' ? 'short' : 'largo'
-    const { data, error } = await supabase.from('videos').insert({ title, flow, kind, publish_date, status, idea_id, notes }).select().single()
+    const { data, error } = await supabase.from('videos').insert({ title, description, flow, kind, publish_date, status, idea_id, notes }).select().single()
     if (error) return nice(error.message)
     const rows = FLOWS[flow].map((s, idx) => ({ video_id: data.id, idx, name: s.name, size: s.size }))
     const r2 = await supabase.from('steps').insert(rows)
@@ -111,6 +119,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     setSteps((ss) => ss.map((s) => (s.id === step.id ? { ...s, done_at } : s)))
     const { error } = await supabase.from('steps').update({ done_at }).eq('id', step.id)
     if (error) { setError(error.message); return }
+    setLastDone(done_at ? { ...step, done_at } : null)
     // Último paso hecho → programado 🎉
     const rest = steps.filter((s) => s.video_id === step.video_id && s.id !== step.id)
     const video = videos.find((v) => v.id === step.video_id)
@@ -142,7 +151,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   }
 
   const value: Store = {
-    session, loading: !ready || loading, error, videos, steps, skips, ideas, plan, reload,
+    session, loading: !ready || loading, loaded: ready && (loaded || !session), lastDone, clearLastDone: () => setLastDone(null), error, videos, steps, skips, ideas, plan, reload,
     addVideo, updateVideo, deleteVideo, toggleStep, skipToday, undoSkip, addIdea, deleteIdea, linkIdea,
   }
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>

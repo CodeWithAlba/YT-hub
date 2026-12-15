@@ -23,9 +23,10 @@ export function Ideas() {
         <b style={{ fontSize: 16 }}>{i.idea}</b>
         <button className="btn ghost sm" onClick={() => confirm('¿Borrar esta idea?') && deleteIdea(i.id)} aria-label="Borrar idea"><Trash size={16} /></button>
       </div>
+      {i.description && <p style={{ margin: 0, fontSize: 15, color: 'var(--ink-2)', lineHeight: 1.45 }}>{i.description}</p>}
       {i.inspiration && <p className="muted small" style={{ margin: 0 }}>Inspiración: {i.inspiration}</p>}
       <div className="row wrap">
-        <span className="pill">{short(i.created_on)}</span>
+        <span className="pill">💡 {short(i.created_on)}</span>
         {i.format && <span className="pill accent">{i.format}</span>}
         {i.season && i.season !== 'Cualquiera' && <span className="pill">{i.season}</span>}
         {i.video_id ? <span className="pill ok">Ya es vídeo ✓</span>
@@ -54,13 +55,14 @@ export function Ideas() {
 function IdeaForm({ onClose }: { onClose: () => void }) {
   const { addIdea } = useStore()
   const [idea, setIdea] = useState('')
+  const [description, setDescription] = useState('')
   const [inspiration, setInspiration] = useState('')
   const [format, setFormat] = useState(FORMATS[0])
   const [season, setSeason] = useState(SEASONS[0])
   const [busy, setBusy] = useState(false)
   const save = async (e: React.FormEvent) => {
     e.preventDefault(); setBusy(true)
-    await addIdea({ idea: idea.trim(), inspiration: inspiration.trim() || null, format, season })
+    await addIdea({ idea: idea.trim(), description: description.trim() || null, inspiration: inspiration.trim() || null, format, season })
     setBusy(false); onClose()
   }
   return (
@@ -68,7 +70,10 @@ function IdeaForm({ onClose }: { onClose: () => void }) {
       <form className="stack" style={{ gap: 16 }} onSubmit={save}>
         <h2 className="h2">Nueva idea</h2>
         <label className="field">Idea
-          <textarea required value={idea} onChange={(e) => setIdea(e.target.value)} placeholder="Reset de primavera: flores y decorar la casa" />
+          <input required value={idea} onChange={(e) => setIdea(e.target.value)} placeholder="Reset de primavera" />
+        </label>
+        <label className="field">Descripción
+          <textarea value={description} onChange={(e) => setDescription(e.target.value)} placeholder="Comprar flores, decorar la casa, cambiar la ropa de cama…" />
         </label>
         <label className="field">Inspiración (opcional)
           <input value={inspiration} onChange={(e) => setInspiration(e.target.value)} placeholder="Un vídeo de Clarisse…" />

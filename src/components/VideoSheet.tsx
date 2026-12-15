@@ -19,6 +19,7 @@ export function VideoSheet({ video: initial, onClose }: { video: Video; onClose:
   const [notes, setNotes] = useState(video.notes ?? '')
   const [learned, setLearned] = useState(video.learned ?? '')
   const [title, setTitle] = useState(video.title)
+  const [description, setDescription] = useState(video.description ?? '')
 
   const set = async (patch: Partial<Video>) => { setError(await updateVideo(video.id, patch)) }
   const planB = () => set({ publish_date: addDays(video.publish_date!, 14) })
@@ -29,12 +30,15 @@ export function VideoSheet({ video: initial, onClose }: { video: Video; onClose:
         <p className="eyebrow">{STATUS_EMOJI[video.status]} {STATUS_LABEL[video.status]} · {FLOW_LABEL[video.flow]}</p>
         <input className="h2" value={title} onChange={(e) => setTitle(e.target.value)} onBlur={() => title.trim() && title !== video.title && set({ title: title.trim() })}
           style={{ border: 'none', background: 'none', padding: 0, width: '100%' }} aria-label="Título" />
+        <textarea className="desc" value={description} onChange={(e) => setDescription(e.target.value)}
+          onBlur={() => description !== (video.description ?? '') && set({ description })}
+          placeholder="Descripción: de qué va el vídeo, qué cuentas…" aria-label="Descripción" rows={2} />
       </div>
 
       {risky && video.publish_date && (
         <div className="card" style={{ background: 'var(--warn-bg)', boxShadow: 'none' }}>
-          <p style={{ margin: 0, color: 'var(--warn)', fontWeight: 600 }}>Con tu ritmo no da tiempo a dejarlo programado antes del {nice(addDays(video.publish_date, -2))} (2 días antes de que salga).</p>
-          <p className="small" style={{ margin: 0 }}>Puedes apretar algún ratito extra, o tirar del plan B sin culpa.</p>
+          <p style={{ margin: 0, color: 'var(--warn)', fontWeight: 600 }}>Ni usando el finde da tiempo a dejarlo programado antes del {nice(addDays(video.publish_date, -2))} (2 días antes de que salga).</p>
+          <p className="small" style={{ margin: 0 }}>Puedes meter alguna sesión extra o tirar del plan B sin culpa.</p>
           <button className="btn secondary sm" onClick={planB}>Plan B: publicar el {nice(addDays(video.publish_date, 14))}</button>
         </div>
       )}
@@ -52,7 +56,6 @@ export function VideoSheet({ video: initial, onClose }: { video: Video; onClose:
                 <button className="check-row" onClick={() => toggleStep(s)} aria-pressed={!!s.done_at}>
                   <span className={`box ${s.done_at ? 'on' : ''}`}>{s.done_at && <Check size={16} weight="bold" />}</span>
                   <span className={s.done_at ? 'done' : ''} style={{ flex: 1 }}>{s.name}</span>
-                  <span className="pill">{s.size === 'tarde' ? 'Tarde' : 'Ratito'}</span>
                 </button>
                 {ENOUGH[s.name] && <button className="btn ghost sm" onClick={() => setOpen(open === s.id ? null : s.id)} aria-label="¿Cuándo está suficiente?">?</button>}
               </div>
@@ -67,14 +70,13 @@ export function VideoSheet({ video: initial, onClose }: { video: Video; onClose:
         <label className="field">Se publica el
           <input type="date" value={video.publish_date ?? ''} onChange={(e) => set({ publish_date: e.target.value || null })} />
         </label>
-        <div className="field">Estado
-          <div className="seg" style={{ ['--n' as string]: 4 }}>
+        <label className="field">Estado
+          <select value={video.status} onChange={(e) => set({ status: e.target.value as Status })}>
             {(['en_curso', 'tablet', 'programado', 'subido'] as Status[]).map((s) => (
-              <button key={s} aria-pressed={video.status === s} onClick={() => set({ status: s })}>{STATUS_EMOJI[s]}</button>
+              <option key={s} value={s}>{STATUS_EMOJI[s]} {STATUS_LABEL[s]}</option>
             ))}
-          </div>
-          <span className="muted small" style={{ fontWeight: 400 }}>🎬 En curso · ✂️ En la tablet · ⏰ Programado · ✨ Subido</span>
-        </div>
+          </select>
+        </label>
         {error && <div className="error">{error}</div>}
       </section>
 
