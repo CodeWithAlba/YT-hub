@@ -21,7 +21,7 @@
   -webkit-font-smoothing: antialiased;
 }
 * { box-sizing: border-box; }
-html, body { margin: 0; background: var(--bg); }
+html, body { margin: 0; background: var(--bg); overflow-x: hidden; }
 body { overscroll-behavior-y: none; }
 button { font-family: inherit; color: inherit; }
 input, select, textarea { font-family: inherit; font-size: 16px; color: var(--ink); }
@@ -118,3 +118,6 @@ input, select, textarea { font-family: inherit; font-size: 16px; color: var(--in
 
 .fab { position: fixed; right: 18px; bottom: calc(env(safe-area-inset-bottom) + 86px); z-index: 25; width: 56px; height: 56px; border-radius: 20px; border: none; background: var(--accent); color: #fff; box-shadow: 0 10px 24px rgba(194,69,110,.35); display: flex; align-items: center; justify-content: center; cursor: pointer; }
 @media (min-width: 900px) { .fab { bottom: 32px; right: calc(50% - 300px); } }
+
+.wrap-pill { white-space: normal; text-align: left; max-width: 100%; }
+.main > * { min-width: 0; }

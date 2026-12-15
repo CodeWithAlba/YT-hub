@@ -24,7 +24,7 @@ export function Hoy({ go }: { go: (t: string) => void }) {
     <>
       <header className="between" style={{ alignItems: 'flex-start' }}>
         <div className="stack" style={{ gap: 6 }}>
-          <p className="eyebrow">{nice(t)}{kind && !skip ? ` · ${kind}` : ''}</p>
+          <p className="eyebrow">{nice(t)}{!skip && slots.length ? ` · ${kind ?? 'Extra de finde'}` : kind && !skip ? ` · ${kind}` : ''}</p>
           <h1 className="h1">Hoy toca</h1>
         </div>
         <button className="icon-btn" onClick={() => go('ajustes')} aria-label="Ajustes"><GearSix size={20} /></button>

@@ -10,21 +10,28 @@ export const DAY_KIND: Record<number, string | null> = {
 export const mins = (s: Size) => (s === 'tarde' ? 90 : 30)
 const HORIZON = 200
 
-export interface Slot { step: Step; video: Video; day: string }
+export interface Slot { step: Step; video: Video; day: string; extra?: boolean }
 export interface Plan {
   byDay: Map<string, Slot[]>
   /** id de vídeo → día en que queda listo (último paso) */
   readyOn: Map<string, string | null>
-  /** vídeos que no llegan a su viernes */
+  /** vídeos que no llegan a dejarse programados 2 días antes */
   risky: Video[]
 }
 
-/** Reparte los pasos pendientes desde hoy. Nunca hay atrasadas: lo no hecho se recoloca solo. */
+/** Finde: solo si hace falta para llegar (nunca martes) */
+export const EXTRA_CAP: Record<number, number> = { 1: 0, 2: 0, 3: 0, 4: 0, 5: 0, 6: 120, 7: 120 }
+
+/** Reparte los pasos pendientes desde hoy. Nunca hay atrasadas: lo no hecho se recoloca solo.
+ *  Si un vídeo no llega con el ritmo normal, se usan huecos de finde antes de su fecha.
+ *  Ningún paso se coloca después de que el vídeo salga. */
 export function makePlan(videos: Video[], steps: Step[], skips: Skip[], today = hoy()): Plan {
   const rem: number[] = Array.from({ length: HORIZON }, (_, i) => DAY_CAP[isoDow(addDays(today, i))])
-  for (const s of skips) { const i = diffDays(today, s.day); if (i >= 0 && i < HORIZON) rem[i] = 0 }
+  const extra: number[] = Array.from({ length: HORIZON }, (_, i) => EXTRA_CAP[isoDow(addDays(today, i))])
+  for (const s of skips) { const i = diffDays(today, s.day); if (i >= 0 && i < HORIZON) { rem[i] = 0; extra[i] = 0 } }
   const doneToday = steps.filter((s) => s.done_at && localDay(s.done_at) === today).reduce((a, s) => a + mins(s.size), 0)
   rem[0] = Math.max(0, rem[0] - doneToday)
+  extra[0] = Math.max(0, extra[0] - doneToday)
 
   const byDay = new Map<string, Slot[]>()
   const readyOn = new Map<string, string | null>()
@@ -33,25 +40,46 @@ export function makePlan(videos: Video[], steps: Step[], skips: Skip[], today = 
     .filter((v) => (v.status === 'en_curso' || v.status === 'tablet') && v.publish_date)
     .sort((a, b) => (a.publish_date! < b.publish_date! ? -1 : a.publish_date! > b.publish_date! ? 1 : a.created_at < b.created_at ? -1 : 1))
 
-  for (const v of active) {
+  type Pick = { i: number; extra: boolean }
+  const simulate = (pending: Step[], useExtra: boolean, limit: number, partial = false): Pick[] | null => {
+    const r = [...rem], x = [...extra]
+    const picks: Pick[] = []
     let last = 0
-    let ready: string | null = null
-    const pending = steps.filter((s) => s.video_id === v.id && !s.done_at).sort((a, b) => a.idx - b.idx)
-    let atRisk = false
     for (const s of pending) {
       const need = mins(s.size)
-      let found = -1
-      for (let i = last; i < HORIZON; i++) if (rem[i] >= need) { found = i; break }
-      if (found < 0) { atRisk = true; ready = null; break }
-      rem[found] -= need
-      last = found
-      const day = addDays(today, found)
-      ready = day
-      if (!byDay.has(day)) byDay.set(day, [])
-      byDay.get(day)!.push({ step: s, video: v, day })
-      if (day > addDays(v.publish_date!, -2)) atRisk = true
+      let found: Pick | null = null
+      for (let i = last; i < Math.min(limit, HORIZON); i++) {
+        if (r[i] >= need) { found = { i, extra: false }; break }
+        if (useExtra && x[i] >= need) { found = { i, extra: true }; break }
+      }
+      if (!found) return partial ? picks : null
+      if (found.extra) x[found.i] -= need; else r[found.i] -= need
+      picks.push(found); last = found.i
     }
-    readyOn.set(v.id, pending.length ? ready : today)
+    return picks
+  }
+
+  for (const v of active) {
+    const pending = steps.filter((s) => s.video_id === v.id && !s.done_at).sort((a, b) => a.idx - b.idx)
+    const deadline = diffDays(today, addDays(v.publish_date!, -2)) + 1 // días disponibles (incluido el de programar)
+    const out = diffDays(today, v.publish_date!) // el día que sale ya no se edita
+    let picks = simulate(pending, false, deadline) ?? simulate(pending, true, deadline)
+    let atRisk = false
+    if (!picks) {
+      // No llega ni con el finde: se reparte hasta el día antes de salir y avisa
+      atRisk = true
+      picks = simulate(pending, true, Math.max(out, 1), true) ?? []
+    }
+    picks.forEach((pk, k) => {
+      const need = mins(pending[k].size)
+      if (pk.extra) extra[pk.i] -= need; else rem[pk.i] -= need
+      const day = addDays(today, pk.i)
+      if (!byDay.has(day)) byDay.set(day, [])
+      byDay.get(day)!.push({ step: pending[k], video: v, day, extra: pk.extra })
+    })
+    // Lo que no cabe ni así se queda sin día (no se pinta después de que salga)
+    if (picks.length < pending.length) atRisk = true
+    readyOn.set(v.id, pending.length ? (picks.length === pending.length ? addDays(today, picks[picks.length - 1].i) : null) : today)
     if (atRisk) risky.push(v)
   }
   return { byDay, readyOn, risky }

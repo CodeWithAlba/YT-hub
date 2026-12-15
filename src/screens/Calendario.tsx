@@ -33,7 +33,7 @@ export function Calendario() {
               <div key={d} className={`day ${d === t ? 'today' : ''}`}>
                 <div className="date"><span className="muted small">{dayName(d).slice(0, 3)}</span><b>{parse(d).getDate()}</b></div>
                 <div className="stack" style={{ gap: 6, flex: 1, minWidth: 0 }}>
-                  {DAY_KIND[isoDow(d)] && slots.length > 0 && <span className="muted small">{DAY_KIND[isoDow(d)]}</span>}
+                  {slots.length > 0 && <span className="muted small">{DAY_KIND[isoDow(d)] ?? 'Extra de finde (solo porque hace falta)'}</span>}
                   {skip && <span className="pill">Hoy no · {skip.reason}</span>}
                   {slots.map(({ step, video }) => (
                     <button key={step.id} onClick={() => setOpen(video)} className="row" style={{ border: 'none', background: 'none', padding: 0, textAlign: 'left', cursor: 'pointer', fontSize: 15 }}>
@@ -41,9 +41,9 @@ export function Calendario() {
                       <span style={{ minWidth: 0 }}>{step.name} <span className="muted">· {video.title}</span></span>
                     </button>
                   ))}
-                  {deadline.map((v) => <span key={v.id} className="small">☕ Dejar programado «{v.title}»</span>)}
+                  {deadline.map((v) => <span key={v.id} className="small">{isoDow(d) === 5 ? '☕' : '⏰'} Dejar programado «{v.title}»</span>)}
                   {out.map((v) => (
-                    <button key={v.id} onClick={() => setOpen(v)} className="pill ok" style={{ border: 'none', cursor: 'pointer' }}>📺 Sale «{v.title}»</button>
+                    <button key={v.id} onClick={() => setOpen(v)} className="pill ok wrap-pill" style={{ border: 'none', cursor: 'pointer' }}>📺 Sale «{v.title}»</button>
                   ))}
                 </div>
               </div>
