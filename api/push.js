@@ -57,7 +57,7 @@ const rpc = (fn, body) => fetch(`${SUPABASE_URL}/rest/v1/rpc/${fn}`, {
   body: JSON.stringify(body),
 })
 
-export default async function handler(req) {
+async function handler(req) {
   if (req.method !== 'POST') return new Response('Solo POST', { status: 405 })
   let input
   try { input = await req.json() } catch { return new Response('JSON no válido', { status: 400 }) }
@@ -89,3 +89,5 @@ export default async function handler(req) {
   if (gone.length) await rpc('push_gone', { p_secret: input.secret, p_endpoints: gone })
   return Response.json({ messages: (messages ?? []).length, sent, gone: gone.length, results })
 }
+
+export const POST = handler

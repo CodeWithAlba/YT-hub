@@ -159,7 +159,7 @@ async function handle(msg, key) {
 
 const CORS = { 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Headers': '*', 'Access-Control-Allow-Methods': 'POST, OPTIONS' }
 
-export default async function handler(req) {
+async function handler(req) {
   if (req.method === 'OPTIONS') return new Response(null, { status: 204, headers: CORS })
   if (req.method !== 'POST') return new Response('Solo POST', { status: 405, headers: { ...CORS, Allow: 'POST' } })
 
@@ -173,3 +173,8 @@ export default async function handler(req) {
   if (!out.length) return new Response(null, { status: 202, headers: CORS })
   return Response.json(Array.isArray(body) ? out : out[0], { headers: CORS })
 }
+
+// Firma web de Vercel: una función por método HTTP
+export const POST = handler
+export const OPTIONS = handler
+export const GET = handler
