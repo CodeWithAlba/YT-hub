@@ -3,6 +3,7 @@ import { PencilSimple, Plus } from '@phosphor-icons/react'
 import { supabase } from '../lib/supabase'
 import { Sheet } from '../components/Sheet'
 import { Linkify } from '../components/Bits'
+import { StatsCard } from '../components/StatsCard'
 
 interface Section { id: string; sort: number; emoji: string | null; title: string; body: string }
 
@@ -23,6 +24,7 @@ export function Canal() {
         <p className="eyebrow">@albaruii</p>
         <h1 className="h1">Mi canal</h1>
       </header>
+      <StatsCard />
       {sections?.map((s) => (
         <section key={s.id} className="card" style={{ gap: 10 }}>
           <div className="between">

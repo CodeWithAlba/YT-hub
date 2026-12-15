@@ -117,6 +117,18 @@ const TOOLS = [
     action: 'borrar_inspiracion',
   },
   {
+    name: 'ver_estadisticas',
+    description: 'Estadísticas públicas del canal guardadas cada mañana (suscriptores, visitas, vídeos con visitas/likes/comentarios) y los últimos resúmenes guardados.',
+    inputSchema: { type: 'object', properties: {} },
+    action: 'estadisticas',
+  },
+  {
+    name: 'guardar_resumen_estadisticas',
+    description: 'Guarda en la app (Mi canal › "Lo que dicen tus datos") un resumen corto y claro, en español, de las estadísticas privadas (p. ej. sacadas con vidIQ): qué ha ido bien, qué no y una cosa a probar. datos: los números en bruto, opcional.',
+    inputSchema: { type: 'object', required: ['resumen'], properties: { resumen: { type: 'string' }, desde: fecha, hasta: fecha, datos: { type: 'object' } } },
+    action: 'guardar_resumen_estadisticas',
+  },
+  {
     name: 'disponibilidad',
     description: 'Cambia los minutos que Alba tiene para editar en días concretos (vacaciones, días con más o menos tiempo; 0 = ese día nada). Sustituye al ritmo normal ese día. El plan se recoloca solo.',
     inputSchema: {
