@@ -33,7 +33,7 @@ export function Hoy({ go }: { go: (t: string) => void }) {
       {plan.risky.map((v) => (
         <button key={v.id} className="card" onClick={() => setOpenVideo(v)} style={{ background: 'var(--warn-bg)', boxShadow: 'none', border: 'none', textAlign: 'left', cursor: 'pointer' }}>
           <span style={{ color: 'var(--warn)', fontWeight: 700 }}>Ojo con «{v.title}»</span>
-          <span className="small">Así no llega a su viernes. Toca para apretar o tirar del plan B.</span>
+          <span className="small">Con tu ritmo no da tiempo a dejarlo programado 2 días antes de que salga. Toca para apretar o tirar del plan B.</span>
         </button>
       ))}
 

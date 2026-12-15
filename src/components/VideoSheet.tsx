@@ -33,7 +33,7 @@ export function VideoSheet({ video: initial, onClose }: { video: Video; onClose:
 
       {risky && video.publish_date && (
         <div className="card" style={{ background: 'var(--warn-bg)', boxShadow: 'none' }}>
-          <p style={{ margin: 0, color: 'var(--warn)', fontWeight: 600 }}>Así no llega al viernes antes del {nice(video.publish_date)}.</p>
+          <p style={{ margin: 0, color: 'var(--warn)', fontWeight: 600 }}>Con tu ritmo no da tiempo a dejarlo programado antes del {nice(addDays(video.publish_date, -2))} (2 días antes de que salga).</p>
           <p className="small" style={{ margin: 0 }}>Puedes apretar algún ratito extra, o tirar del plan B sin culpa.</p>
           <button className="btn secondary sm" onClick={planB}>Plan B: publicar el {nice(addDays(video.publish_date, 14))}</button>
         </div>
