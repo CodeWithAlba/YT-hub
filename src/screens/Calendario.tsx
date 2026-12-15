@@ -12,7 +12,7 @@ const DOW = ['L', 'M', 'X', 'J', 'V', 'S', 'D']
 
 /** Calendario de verdad: verde = sale vídeo, aro rosa = toca editar. Toca un día para ver el detalle. */
 export function Calendario({ initialDay }: { initialDay?: string }) {
-  const { plan, videos, skips, toggleStep } = useStore()
+  const { plan, videos, skips, caps, toggleStep } = useStore()
   const t = today()
   const [sel, setSel] = useState(initialDay ?? t)
   const [month, setMonth] = useState(() => { const d = parse(initialDay ?? t); return new Date(d.getFullYear(), d.getMonth(), 1) })
@@ -52,21 +52,23 @@ export function Calendario({ initialDay }: { initialDay?: string }) {
           {DOW.map((d) => <span key={d} className="cal-dow">{d}</span>)}
           {weeks.map((d) => {
             const sl = plan.byDay.get(d) ?? []
-            const pub = pubOn(d).length > 0
+            const pub = pubOn(d)[0]
             const colors = [...new Set(sl.map((s) => videoColor(s.video.id)))]
-            const cls = ['cal-day', parse(d).getMonth() !== month.getMonth() ? 'other' : '', pub ? 'pub' : sl.length ? 'edit' : '', d === t ? 'today' : '', d === sel ? 'sel' : ''].join(' ')
+            const cls = ['cal-day', parse(d).getMonth() !== month.getMonth() ? 'other' : '', d === t ? 'today' : '', d === sel ? 'sel' : ''].join(' ')
+            // Relleno = sale ese vídeo; aro = toca editar ese vídeo
+            const numStyle = pub ? { background: videoColor(pub.id), color: '#fff' } : colors.length ? { boxShadow: `inset 0 0 0 2.5px ${colors[0]}` } : undefined
             return (
               <button key={d} className={cls} onClick={() => setSel(d)} aria-label={nice(d)} aria-pressed={d === sel}>
-                <span className="num">{parse(d).getDate()}</span>
+                <span className="num" style={numStyle}>{pub ? '▶' : parse(d).getDate()}</span>
                 <span className="dots">{colors.slice(0, 3).map((c) => <span key={c} style={{ background: c }} />)}</span>
               </button>
             )
           })}
         </div>
         <div className="legend">
-          <span><i style={{ background: 'var(--ok)' }} />Sale vídeo</span>
-          <span><i style={{ boxShadow: 'inset 0 0 0 2px var(--accent)' }} />Toca editar</span>
-          <span className="muted">Los puntitos de color dicen de qué vídeo es</span>
+          <span><i style={{ background: '#8A8A8A' }} />Relleno con ▶: sale ese vídeo</span>
+          <span><i style={{ boxShadow: 'inset 0 0 0 2.5px #8A8A8A' }} />Aro: toca editar ese vídeo</span>
+          <span>Cada vídeo tiene su color</span>
         </div>
       </section>
 
@@ -75,11 +77,11 @@ export function Calendario({ initialDay }: { initialDay?: string }) {
         <div className="stack" style={{ gap: 4 }}>
           {sel === t && <p className="eyebrow">Hoy</p>}
           <h2 className="h2">{nice(sel).charAt(0).toUpperCase() + nice(sel).slice(1)}</h2>
-          {slots.length > 0 && <span className="muted small">{DAY_KIND[isoDow(sel)] ?? 'Extra de finde (solo porque hace falta)'}</span>}
+          {(caps.find((c) => c.day === sel)?.note || slots.length > 0) && <span className="muted small">{caps.find((c) => c.day === sel)?.note ?? DAY_KIND[isoDow(sel)] ?? 'Extra de finde (solo porque hace falta)'}</span>}
         </div>
         {skip && <p className="note" style={{ margin: 0 }}>Hoy no · {skip.reason}{skip.note ? ` · ${skip.note}` : ''}</p>}
         {out.map((v) => (
-          <button key={v.id} className="row" onClick={() => setOpen(v)} style={{ border: 'none', background: 'var(--ok-bg)', borderRadius: 14, padding: '10px 12px', textAlign: 'left', cursor: 'pointer', color: 'var(--ok)', fontWeight: 600 }}>
+          <button key={v.id} className="row" onClick={() => setOpen(v)} style={{ border: 'none', background: `${videoColor(v.id)}22`, borderRadius: 14, padding: '10px 12px', textAlign: 'left', cursor: 'pointer', fontWeight: 600 }}>
             📺 Sale «{v.title}»
           </button>
         ))}

@@ -6,7 +6,7 @@ import { videoColor, type Video } from '../lib/types'
 export function VideoPill({ video, onClick }: { video: Video; onClick?: () => void }) {
   const c = videoColor(video.id)
   return (
-    <button type="button" className="vpill" onClick={onClick} style={{ color: c, background: `${c}14`, borderColor: `${c}33`, cursor: onClick ? 'pointer' : 'default' }}>
+    <button type="button" className="vpill" onClick={onClick} style={{ color: '#222', background: `${c}26`, cursor: onClick ? 'pointer' : 'default' }}>
       <span className="vdot" style={{ background: c }} />{video.title}
     </button>
   )
@@ -27,4 +27,12 @@ export function UndoToast() {
       <button onClick={() => { toggleStep(lastDone); clearLastDone() }}>Deshacer</button>
     </div>
   )
+}
+
+/** Texto con los enlaces clicables (para volver a ver un vídeo de referencia) */
+export function Linkify({ text }: { text: string }) {
+  const parts = text.split(/(https?:\/\/[^\s)]+)/g)
+  return <>{parts.map((p, i) => /^https?:\/\//.test(p)
+    ? <a key={i} href={p} target="_blank" rel="noreferrer" onClick={(e) => e.stopPropagation()} style={{ color: 'var(--yt)', fontWeight: 600, wordBreak: 'break-all' }}>{p.replace(/^https?:\/\/(www\.)?/, '').slice(0, 40)}{p.length > 48 ? '…' : ''}</a>
+    : p)}</>
 }

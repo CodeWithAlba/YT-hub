@@ -25,9 +25,14 @@ export const EXTRA_CAP: Record<number, number> = { 1: 0, 2: 0, 3: 0, 4: 0, 5: 0,
 /** Reparte los pasos pendientes desde hoy. Nunca hay atrasadas: lo no hecho se recoloca solo.
  *  Si un vídeo no llega con el ritmo normal, se usan huecos de finde antes de su fecha.
  *  Ningún paso se coloca después de que el vídeo salga. */
-export function makePlan(videos: Video[], steps: Step[], skips: Skip[], today = hoy()): Plan {
-  const rem: number[] = Array.from({ length: HORIZON }, (_, i) => DAY_CAP[isoDow(addDays(today, i))])
-  const extra: number[] = Array.from({ length: HORIZON }, (_, i) => EXTRA_CAP[isoDow(addDays(today, i))])
+export interface DayCap { day: string; minutes: number; note: string | null }
+
+/** Minutos para editar ese día: lo que diga la disponibilidad especial (vacaciones…) o el ritmo normal */
+export const capFor = (day: string, caps: DayCap[]) => caps.find((c) => c.day === day)?.minutes ?? DAY_CAP[isoDow(day)]
+
+export function makePlan(videos: Video[], steps: Step[], skips: Skip[], today = hoy(), caps: DayCap[] = []): Plan {
+  const rem: number[] = Array.from({ length: HORIZON }, (_, i) => capFor(addDays(today, i), caps))
+  const extra: number[] = Array.from({ length: HORIZON }, (_, i) => (caps.some((c) => c.day === addDays(today, i)) ? 0 : EXTRA_CAP[isoDow(addDays(today, i))]))
   for (const s of skips) { const i = diffDays(today, s.day); if (i >= 0 && i < HORIZON) { rem[i] = 0; extra[i] = 0 } }
   const doneToday = steps.filter((s) => s.done_at && localDay(s.done_at) === today).reduce((a, s) => a + mins(s.size), 0)
   rem[0] = Math.max(0, rem[0] - doneToday)
@@ -38,13 +43,15 @@ export function makePlan(videos: Video[], steps: Step[], skips: Skip[], today = 
   const risky: Video[] = []
   const active = videos
     .filter((v) => (v.status === 'en_curso' || v.status === 'tablet') && v.publish_date)
-    .sort((a, b) => (a.publish_date! < b.publish_date! ? -1 : a.publish_date! > b.publish_date! ? 1 : a.created_at < b.created_at ? -1 : 1))
+    .sort((a, b) => (a.status === 'tablet' ? -1 : b.status === 'tablet' ? 1 : a.publish_date! < b.publish_date! ? -1 : a.publish_date! > b.publish_date! ? 1 : a.created_at < b.created_at ? -1 : 1))
 
   type Pick = { i: number; extra: boolean }
+  // Un vídeo detrás de otro: en la tablet solo cabe uno, así que el siguiente empieza cuando acaba el anterior
+  let startAt = 0
   const simulate = (pending: Step[], useExtra: boolean, limit: number, partial = false): Pick[] | null => {
     const r = [...rem], x = [...extra]
     const picks: Pick[] = []
-    let last = 0
+    let last = startAt
     for (const s of pending) {
       const need = mins(s.size)
       let found: Pick | null = null
@@ -77,6 +84,7 @@ export function makePlan(videos: Video[], steps: Step[], skips: Skip[], today = 
       if (!byDay.has(day)) byDay.set(day, [])
       byDay.get(day)!.push({ step: pending[k], video: v, day, extra: pk.extra })
     })
+    if (picks.length) startAt = picks[picks.length - 1].i
     // Lo que no cabe ni así se queda sin día (no se pinta después de que salga)
     if (picks.length < pending.length) atRisk = true
     readyOn.set(v.id, pending.length ? (picks.length === pending.length ? addDays(today, picks[picks.length - 1].i) : null) : today)

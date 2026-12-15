@@ -2,9 +2,9 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useState, t
 import type { Session } from '@supabase/supabase-js'
 import { supabase } from './supabase'
 import { FLOWS } from './flows'
-import { makePlan, type Plan } from './plan'
+import { makePlan, type DayCap, type Plan } from './plan'
 import { today } from './dates'
-import type { Flow, Idea, Skip, Status, Step, Video } from './types'
+import { assignColors, type Flow, type Idea, type Skip, type Status, type Step, type Video } from './types'
 
 interface Store {
   session: Session | null
@@ -20,6 +20,7 @@ interface Store {
   skips: Skip[]
   ideas: Idea[]
   plan: Plan
+  caps: DayCap[]
   reload: () => Promise<void>
   addVideo: (v: { title: string; description?: string | null; flow: Flow; publish_date: string | null; status: Status; idea_id?: string | null; notes?: string | null }) => Promise<string | null>
   updateVideo: (id: string, patch: Partial<Video>) => Promise<string | null>
@@ -28,6 +29,7 @@ interface Store {
   skipToday: (reason: string, note?: string) => Promise<void>
   undoSkip: (day: string) => Promise<void>
   addIdea: (i: Omit<Idea, 'id' | 'created_on' | 'video_id'>) => Promise<void>
+  updateIdea: (id: string, patch: Partial<Idea>) => Promise<void>
   deleteIdea: (id: string) => Promise<void>
   linkIdea: (ideaId: string, videoId: string) => Promise<void>
 }
@@ -53,6 +55,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   const [steps, setSteps] = useState<Step[]>([])
   const [skips, setSkips] = useState<Skip[]>([])
   const [ideas, setIdeas] = useState<Idea[]>([])
+  const [caps, setCaps] = useState<DayCap[]>([])
 
   useEffect(() => {
     supabase.auth.getSession().then(({ data }) => { setSession(data.session); setReady(true) })
@@ -63,11 +66,12 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   const reload = useCallback(async () => {
     if (!session) { setLoading(false); return }
     setLoading(true); setError(null)
-    const [v, s, k, i] = await Promise.all([
+    const [v, s, k, i, c] = await Promise.all([
       supabase.from('videos').select('*').order('publish_date', { ascending: true, nullsFirst: false }),
       supabase.from('steps').select('*').order('idx'),
       supabase.from('skips').select('*').gte('day', today()),
       supabase.from('ideas').select('*').order('created_at', { ascending: false }),
+      supabase.from('day_caps').select('day, minutes, note').gte('day', today()),
     ])
     const err = v.error || s.error || k.error || i.error
     if (err) setError(err.message)
@@ -75,6 +79,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     setSteps((s.data ?? []) as Step[])
     setSkips((k.data ?? []) as Skip[])
     setIdeas((i.data ?? []) as Idea[])
+    setCaps((c.data ?? []) as DayCap[])
     setLoading(false)
     setLoaded(true)
   }, [session])
@@ -88,7 +93,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     return () => document.removeEventListener('visibilitychange', on)
   }, [reload])
 
-  const plan = useMemo(() => makePlan(videos, steps, skips), [videos, steps, skips])
+  const plan = useMemo(() => { assignColors(videos); return makePlan(videos, steps, skips, today(), caps) }, [videos, steps, skips, caps])
 
   const addVideo: Store['addVideo'] = async ({ title, description = null, flow, publish_date, status, idea_id = null, notes = null }) => {
     const kind = flow === 'short' ? 'short' : 'largo'
@@ -141,6 +146,10 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     await supabase.from('ideas').insert(i)
     await reload()
   }
+  const updateIdea = async (id: string, patch: Partial<Idea>) => {
+    setIdeas((is) => is.map((x) => (x.id === id ? { ...x, ...patch } : x)))
+    await supabase.from('ideas').update(patch).eq('id', id)
+  }
   const deleteIdea = async (id: string) => {
     await supabase.from('ideas').delete().eq('id', id)
     setIdeas((is) => is.filter((x) => x.id !== id))
@@ -151,8 +160,8 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   }
 
   const value: Store = {
-    session, loading: !ready || loading, loaded: ready && (loaded || !session), lastDone, clearLastDone: () => setLastDone(null), error, videos, steps, skips, ideas, plan, reload,
-    addVideo, updateVideo, deleteVideo, toggleStep, skipToday, undoSkip, addIdea, deleteIdea, linkIdea,
+    session, loading: !ready || loading, loaded: ready && (loaded || !session), lastDone, clearLastDone: () => setLastDone(null), error, videos, steps, skips, ideas, plan, caps, reload,
+    addVideo, updateVideo, deleteVideo, toggleStep, skipToday, undoSkip, addIdea, updateIdea, deleteIdea, linkIdea,
   }
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>
 }

@@ -4,6 +4,9 @@ import { useStore } from '../lib/store'
 import { short } from '../lib/dates'
 import { Sheet } from '../components/Sheet'
 import { VideoForm } from '../components/VideoForm'
+import { IdeaSheet } from '../components/IdeaSheet'
+import { Linkify } from '../components/Bits'
+import { Inspiracion } from './Inspiracion'
 import type { Idea } from '../lib/types'
 
 const FORMATS = ['Vídeo largo', 'Short', 'Serie']
@@ -14,23 +17,25 @@ export function Ideas() {
   const { ideas, deleteIdea } = useStore()
   const [adding, setAdding] = useState(false)
   const [toVideo, setToVideo] = useState<Idea | null>(null)
+  const [openIdea, setOpenIdea] = useState<Idea | null>(null)
+  const [view, setView] = useState<'ideas' | 'insp'>(() => (window.location.hash.includes('inspiracion') ? 'insp' : 'ideas'))
   const free = ideas.filter((i) => !i.video_id)
   const used = ideas.filter((i) => i.video_id)
 
   const card = (i: Idea) => (
-    <article key={i.id} className="card" style={{ gap: 10 }}>
+    <article key={i.id} className="card" style={{ gap: 10, cursor: 'pointer' }} onClick={() => setOpenIdea(i)}>
       <div className="between" style={{ alignItems: 'flex-start' }}>
         <b style={{ fontSize: 16 }}>{i.idea}</b>
-        <button className="btn ghost sm" onClick={() => confirm('¿Borrar esta idea?') && deleteIdea(i.id)} aria-label="Borrar idea"><Trash size={16} /></button>
+        <button className="btn ghost sm" onClick={(e) => { e.stopPropagation(); if (confirm('¿Borrar esta idea?')) deleteIdea(i.id) }} aria-label="Borrar idea"><Trash size={16} /></button>
       </div>
       {i.description && <p style={{ margin: 0, fontSize: 15, color: 'var(--ink-2)', lineHeight: 1.45 }}>{i.description}</p>}
-      {i.inspiration && <p className="muted small" style={{ margin: 0 }}>Inspiración: {i.inspiration}</p>}
+      {i.inspiration && <p className="muted small" style={{ margin: 0 }}>Inspiración: <Linkify text={i.inspiration} /></p>}
       <div className="row wrap">
         <span className="pill">💡 {short(i.created_on)}</span>
         {i.format && <span className="pill accent">{i.format}</span>}
         {i.season && i.season !== 'Cualquiera' && <span className="pill">{i.season}</span>}
         {i.video_id ? <span className="pill ok">Ya es vídeo ✓</span>
-          : <button className="btn secondary sm" onClick={() => setToVideo(i)}>Convertir en vídeo</button>}
+          : <button className="btn secondary sm" onClick={(e) => { e.stopPropagation(); setToVideo(i) }}>Convertir en vídeo</button>}
       </div>
     </article>
   )
@@ -38,15 +43,22 @@ export function Ideas() {
   return (
     <>
       <header className="stack" style={{ gap: 6 }}>
-        <p className="eyebrow">Banco de ideas</p>
-        <h1 className="h1">Ideas</h1>
+        <p className="eyebrow">{view === 'ideas' ? 'Banco de ideas' : 'Lo que me inspira'}</p>
+        <h1 className="h1">{view === 'ideas' ? 'Ideas' : 'Inspiración'}</h1>
       </header>
+      <div className="seg">
+        <button aria-pressed={view === 'ideas'} onClick={() => setView('ideas')}>💡 Ideas</button>
+        <button aria-pressed={view === 'insp'} onClick={() => setView('insp')}>✨ Inspiración</button>
+      </div>
+      {view === 'insp' ? <Inspiracion /> : <>
       {!ideas.length && <p className="note">Aquí acabarán las ideas que le mandes a Claude por audio. También puedes apuntar una tú.</p>}
       {free.map(card)}
       {used.length > 0 && <h2 className="h2" style={{ marginTop: 8 }}>Ya convertidas</h2>}
       {used.map(card)}
       <button className="fab" onClick={() => setAdding(true)} aria-label="Nueva idea"><Plus size={26} weight="bold" /></button>
+      </>}
       {adding && <IdeaForm onClose={() => setAdding(false)} />}
+      {openIdea && <IdeaSheet idea={openIdea} onClose={() => setOpenIdea(null)} onToVideo={setToVideo} />}
       {toVideo && <VideoForm idea={toVideo} onClose={() => setToVideo(null)} />}
     </>
   )

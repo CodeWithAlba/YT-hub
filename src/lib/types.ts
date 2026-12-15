@@ -62,10 +62,13 @@ export const FLOW_LABEL: Record<Flow, string> = {
   short: 'Short',
 }
 
-/** Color fijo por vídeo para reconocerlo en el calendario */
-const PALETTE = ['#C2456E', '#7B5EA7', '#2F8A82', '#C77A2E', '#4C7BC0', '#A0527F', '#5E8A3A', '#B4533E']
-export const videoColor = (id: string) => {
-  let h = 0
-  for (const c of id) h = (h * 31 + c.charCodeAt(0)) >>> 0
-  return PALETTE[h % PALETTE.length]
+/** Cada vídeo, un color bien distinto (por orden de publicación) */
+const PALETTE = ['#D9608C', '#4C86E0', '#E8894B', '#8B78E0', '#3FA46E', '#2BA6A6', '#C9A227', '#D9534F', '#6B7A8F', '#B05FC9']
+const COLORS = new Map<string, string>()
+export function assignColors(videos: Video[]) {
+  COLORS.clear()
+  ;[...videos]
+    .sort((a, b) => ((a.publish_date ?? '9999') < (b.publish_date ?? '9999') ? -1 : (a.publish_date ?? '9999') > (b.publish_date ?? '9999') ? 1 : a.created_at < b.created_at ? -1 : 1))
+    .forEach((v, i) => COLORS.set(v.id, PALETTE[i % PALETTE.length]))
 }
+export const videoColor = (id: string) => COLORS.get(id) ?? '#8A8A8A'

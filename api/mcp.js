@@ -80,6 +80,59 @@ const TOOLS = [
     action: 'quitar_hoy_no',
   },
   {
+    name: 'ver_canal',
+    description: 'Lee la pantalla "Mi canal": secciones con el nicho, pilares, tono, esqueleto de vídeo, formatos, creadoras que inspiran a Alba (con enlaces) y pendientes del canal.',
+    inputSchema: { type: 'object', properties: {} },
+    action: 'canal',
+  },
+  {
+    name: 'guardar_seccion_canal',
+    description: 'Edita una sección de "Mi canal" (pasa id) o crea una nueva (sin id). contenido: líneas que empiezan por "- " se ven como lista; los enlaces quedan clicables. Al editar, pasa el contenido completo de la sección.',
+    inputSchema: { type: 'object', properties: { id: { type: 'string' }, titulo: { type: 'string' }, emoji: { type: 'string' }, contenido: { type: 'string' } } },
+    action: 'guardar_seccion_canal',
+  },
+  {
+    name: 'ver_inspiracion',
+    description: 'Lee el tablero de inspiración de Alba (Ideas › Inspiración), por categorías, con enlaces y notas.',
+    inputSchema: { type: 'object', properties: {} },
+    action: 'inspiracion',
+  },
+  {
+    name: 'guardar_inspiracion',
+    description: 'Guarda una inspiración (sin id) o la edita (con id). Categorías: Creadoras, Tipos de vídeo, Edición, Ganchos y guion, Planos y estética, Música y sonido, Miniaturas y títulos. Guarda siempre el enlace si lo hay, para que pueda volver a verlo.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        id: { type: 'string' },
+        categoria: { type: 'string', enum: ['Creadoras', 'Tipos de vídeo', 'Edición', 'Ganchos y guion', 'Planos y estética', 'Música y sonido', 'Miniaturas y títulos'] },
+        titulo: { type: 'string' }, enlace: { type: 'string' }, nota: { type: 'string', description: 'Qué le gusta / qué quiere copiar' },
+      },
+    },
+    action: 'guardar_inspiracion',
+  },
+  {
+    name: 'borrar_inspiracion',
+    description: 'Borra una inspiración. Confirma con Alba antes.',
+    inputSchema: { type: 'object', required: ['id'], properties: { id: { type: 'string' } } },
+    action: 'borrar_inspiracion',
+  },
+  {
+    name: 'disponibilidad',
+    description: 'Cambia los minutos que Alba tiene para editar en días concretos (vacaciones, días con más o menos tiempo; 0 = ese día nada). Sustituye al ritmo normal ese día. El plan se recoloca solo.',
+    inputSchema: {
+      type: 'object',
+      required: ['dias'],
+      properties: { dias: { type: 'array', items: { type: 'object', required: ['dia', 'minutos'], properties: { dia: fecha, minutos: { type: 'integer' }, nota: { type: 'string' } } } } },
+    },
+    action: 'disponibilidad',
+  },
+  {
+    name: 'quitar_disponibilidad',
+    description: 'Vuelve al ritmo normal en esos días.',
+    inputSchema: { type: 'object', required: ['dias'], properties: { dias: { type: 'array', items: fecha } } },
+    action: 'quitar_disponibilidad',
+  },
+  {
     name: 'crear_idea',
     description: 'Guarda una idea en el banco de ideas, estructurada, sin ejecutarla.',
     inputSchema: {
