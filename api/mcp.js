@@ -163,7 +163,7 @@ export default async function handler(req) {
   if (req.method === 'OPTIONS') return new Response(null, { status: 204, headers: CORS })
   if (req.method !== 'POST') return new Response('Solo POST', { status: 405, headers: { ...CORS, Allow: 'POST' } })
 
-  const key = new URL(req.url).searchParams.get('k')
+  const key = new URL(req.url, 'https://yt-hub.local').searchParams.get('k')
   if (!key) return new Response('Falta la clave', { status: 401, headers: CORS })
 
   let body
