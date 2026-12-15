@@ -1,0 +1,175 @@
+// Conector de Claude para YT Hub (MCP sobre HTTP, sin estado).
+// La URL del conector lleva la clave: https://…/api/mcp?k=CLAVE
+// Todo pasa por la función mcp() de Supabase, que comprueba la clave.
+
+const SUPABASE_URL = 'https://ofliepzwibucidhsnacr.supabase.co'
+const SUPABASE_KEY = 'sb_publishable_bjahKhTPvMGfCSafPjMnFQ_rW9OJ8jG'
+
+const ESTADOS = ['en_curso', 'tablet', 'programado', 'subido']
+const fecha = { type: 'string', description: 'Fecha AAAA-MM-DD' }
+
+const TOOLS = [
+  {
+    name: 'ver_yt_hub',
+    description: 'Lee todo YT Hub de Alba: vídeos con sus pasos (y cuáles están hechos), fechas de publicación, estados, días de "hoy no", ideas y vídeos en riesgo. Llámala antes de cambiar nada.',
+    inputSchema: { type: 'object', properties: {} },
+    action: 'resumen',
+  },
+  {
+    name: 'crear_video',
+    description: 'Crea un vídeo o short con su checklist de pasos. tipo: grabado (ya grabado), nuevo (hay que planificar y grabar) o short. Estados: en_curso, tablet (máximo uno), programado, subido. Publica en domingo salvo que ella diga otra cosa.',
+    inputSchema: {
+      type: 'object',
+      required: ['titulo', 'tipo'],
+      properties: {
+        titulo: { type: 'string' },
+        descripcion: { type: 'string' },
+        tipo: { type: 'string', enum: ['grabado', 'nuevo', 'short'] },
+        publica: fecha,
+        estado: { type: 'string', enum: ESTADOS },
+        notas: { type: 'string' },
+        idea_id: { type: 'string', description: 'Si sale de una idea del banco' },
+      },
+    },
+    action: 'crear_video',
+  },
+  {
+    name: 'actualizar_video',
+    description: 'Cambia título, descripción, fecha de publicación (null para quitarla), estado, notas o "lo que he aprendido" de un vídeo. Solo se cambian los campos que pases.',
+    inputSchema: {
+      type: 'object',
+      required: ['id'],
+      properties: {
+        id: { type: 'string' },
+        titulo: { type: 'string' },
+        descripcion: { type: 'string' },
+        publica: { type: ['string', 'null'], description: 'AAAA-MM-DD o null' },
+        estado: { type: 'string', enum: ESTADOS },
+        notas: { type: 'string' },
+        aprendido: { type: 'string' },
+      },
+    },
+    action: 'actualizar_video',
+  },
+  {
+    name: 'borrar_video',
+    description: 'Borra un vídeo y sus pasos. Confirma con Alba antes.',
+    inputSchema: { type: 'object', required: ['id'], properties: { id: { type: 'string' } } },
+    action: 'borrar_video',
+  },
+  {
+    name: 'marcar_pasos',
+    description: 'Marca (o desmarca con hecho=false) uno o varios pasos de la checklist por su id. Si un vídeo queda con todo hecho pasa a programado.',
+    inputSchema: {
+      type: 'object',
+      required: ['ids'],
+      properties: { ids: { type: 'array', items: { type: 'string' } }, hecho: { type: 'boolean', default: true } },
+    },
+    action: 'marcar_pasos',
+  },
+  {
+    name: 'hoy_no',
+    description: 'Registra un día en que Alba no edita (por defecto hoy), con el motivo. El plan se recoloca solo.',
+    inputSchema: { type: 'object', properties: { dia: fecha, motivo: { type: 'string' }, nota: { type: 'string' } } },
+    action: 'hoy_no',
+  },
+  {
+    name: 'quitar_hoy_no',
+    description: 'Quita un "hoy no" de un día.',
+    inputSchema: { type: 'object', required: ['dia'], properties: { dia: fecha } },
+    action: 'quitar_hoy_no',
+  },
+  {
+    name: 'crear_idea',
+    description: 'Guarda una idea en el banco de ideas, estructurada, sin ejecutarla.',
+    inputSchema: {
+      type: 'object',
+      required: ['idea'],
+      properties: {
+        idea: { type: 'string', description: 'Nombre corto' },
+        descripcion: { type: 'string' },
+        inspiracion: { type: 'string' },
+        formato: { type: 'string', enum: ['Vídeo largo', 'Short', 'Serie'] },
+        estacion: { type: 'string', enum: ['Cualquiera', 'Primavera', 'Verano', 'Otoño', 'Invierno'] },
+      },
+    },
+    action: 'crear_idea',
+  },
+  {
+    name: 'actualizar_idea',
+    description: 'Cambia los campos de una idea del banco.',
+    inputSchema: {
+      type: 'object',
+      required: ['id'],
+      properties: {
+        id: { type: 'string' }, idea: { type: 'string' }, descripcion: { type: 'string' }, inspiracion: { type: 'string' },
+        formato: { type: 'string', enum: ['Vídeo largo', 'Short', 'Serie'] },
+        estacion: { type: 'string', enum: ['Cualquiera', 'Primavera', 'Verano', 'Otoño', 'Invierno'] },
+      },
+    },
+    action: 'actualizar_idea',
+  },
+  {
+    name: 'borrar_idea',
+    description: 'Borra una idea del banco. Confirma con Alba antes.',
+    inputSchema: { type: 'object', required: ['id'], properties: { id: { type: 'string' } } },
+    action: 'borrar_idea',
+  },
+]
+
+async function callSupabase(key, action, args) {
+  const r = await fetch(`${SUPABASE_URL}/rest/v1/rpc/mcp`, {
+    method: 'POST',
+    headers: { apikey: SUPABASE_KEY, Authorization: `Bearer ${SUPABASE_KEY}`, 'Content-Type': 'application/json' },
+    body: JSON.stringify({ p_key: key, p_action: action, p_args: args ?? {} }),
+  })
+  const body = await r.json().catch(() => null)
+  if (!r.ok) throw new Error(body?.message || `Error ${r.status}`)
+  return body
+}
+
+async function handle(msg, key) {
+  const { id, method, params } = msg
+  const ok = (result) => ({ jsonrpc: '2.0', id, result })
+  const fail = (code, message) => ({ jsonrpc: '2.0', id, error: { code, message } })
+
+  if (method === 'initialize') {
+    return ok({
+      protocolVersion: params?.protocolVersion || '2025-06-18',
+      capabilities: { tools: {} },
+      serverInfo: { name: 'yt-hub', version: '1.0.0' },
+      instructions: 'YT Hub es la app de Alba para su canal de YouTube. Claude organiza y ella ejecuta: mete vídeos, fechas, pasos e ideas aquí cuando ella lo cuente. Lee con ver_yt_hub antes de cambiar nada.',
+    })
+  }
+  if (method === 'ping') return ok({})
+  if (method === 'tools/list') return ok({ tools: TOOLS.map(({ action, ...t }) => t) })
+  if (method === 'tools/call') {
+    const tool = TOOLS.find((t) => t.name === params?.name)
+    if (!tool) return fail(-32602, `Herramienta desconocida: ${params?.name}`)
+    try {
+      const data = await callSupabase(key, tool.action, params?.arguments)
+      return ok({ content: [{ type: 'text', text: JSON.stringify(data) }] })
+    } catch (e) {
+      return ok({ content: [{ type: 'text', text: `Error: ${e.message}` }], isError: true })
+    }
+  }
+  if (id === undefined) return null // notificación
+  return fail(-32601, `Método no soportado: ${method}`)
+}
+
+const CORS = { 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Headers': '*', 'Access-Control-Allow-Methods': 'POST, OPTIONS' }
+
+export default async function handler(req) {
+  if (req.method === 'OPTIONS') return new Response(null, { status: 204, headers: CORS })
+  if (req.method !== 'POST') return new Response('Solo POST', { status: 405, headers: { ...CORS, Allow: 'POST' } })
+
+  const key = new URL(req.url).searchParams.get('k')
+  if (!key) return new Response('Falta la clave', { status: 401, headers: CORS })
+
+  let body
+  try { body = await req.json() } catch { return new Response('JSON no válido', { status: 400, headers: CORS }) }
+  const msgs = Array.isArray(body) ? body : [body]
+  const out = (await Promise.all(msgs.map((m) => handle(m, key)))).filter(Boolean)
+  if (!out.length) return new Response(null, { status: 202, headers: CORS })
+  return Response.json(Array.isArray(body) ? out : out[0], { headers: CORS })
+}

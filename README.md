@@ -21,7 +21,7 @@ npm run dev
 
 ## Fases
 - [x] 1 · MVP: Hoy, Calendario, Tablero, Ideas, avisos
-- [ ] 2 · Servidor MCP para que Claude lo gestione
+- [x] 2 · Conector MCP (`api/mcp.js` + función `mcp()` en Supabase). URL del conector: `https://yt-hub-five.vercel.app/api/mcp?k=CLAVE` (la clave está en `app_secrets.mcp_key`, no en el repo)
 - [ ] 3 · Estadísticas (YouTube Data API)
 - [ ] 4 · Tendencias y creadoras del nicho
 - [ ] 5 · Automatizaciones
