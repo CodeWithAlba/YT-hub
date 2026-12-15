@@ -88,7 +88,7 @@ insert into app_secrets (name, value) values
   ('vapid_jwk', '__VAPID_JWK__'),
   ('vapid_pub', '__VAPID_PUB__'),
   ('push_url', '__PUSH_URL__')
-on conflict (name) do update set value = excluded.value;
+on conflict (name) do nothing;
 
 create or replace function push_secret(n text) returns text language sql stable security definer set search_path = public as
 $$ select value from app_secrets where name = n $$;
