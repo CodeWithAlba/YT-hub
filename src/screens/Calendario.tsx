@@ -66,9 +66,8 @@ export function Calendario({ initialDay }: { initialDay?: string }) {
           })}
         </div>
         <div className="legend">
-          <span><i style={{ background: '#8A8A8A' }} />Relleno con ▶: sale ese vídeo</span>
-          <span><i style={{ boxShadow: 'inset 0 0 0 2.5px #8A8A8A' }} />Aro: toca editar ese vídeo</span>
-          <span>Cada vídeo tiene su color</span>
+          <span><i style={{ background: '#8A8A8A', color: '#fff', fontSize: 8, display: 'inline-flex', alignItems: 'center', justifyContent: 'center' }}>▶</i>Día de publicación</span>
+          <span><i style={{ boxShadow: 'inset 0 0 0 2.5px #8A8A8A' }} />Día de edición</span>
         </div>
       </section>
 
