@@ -1,5 +1,7 @@
 import { useEffect, useState } from 'react'
-import { ArrowSquareOut, Plus } from '@phosphor-icons/react'
+import { ArrowLeft, ArrowSquareOut, PencilSimple, Plus } from '@phosphor-icons/react'
+import { navigate } from '../lib/nav'
+import { Md } from '../components/Md'
 import { supabase } from '../lib/supabase'
 import { Sheet } from '../components/Sheet'
 import { SOURCE_EMOJI, SOURCE_LABEL, type Source } from '../lib/types'
@@ -70,11 +72,8 @@ export function Inspiracion() {
         const list = shown.filter((i) => i.category === c.name)
         if (!list.length && !cat) return null
         return (
-          <section key={c.name} className="card" style={{ gap: 6 }}>
-            <div className="stack" style={{ gap: 2, marginBottom: 4 }}>
-              <h2 className="h2">{c.emoji} {c.name}</h2>
-              <span className="muted small">{c.hint}</span>
-            </div>
+          <section key={c.name} className="card" style={{ gap: 0, paddingBottom: 6 }}>
+            <h2 className="h2" style={{ marginBottom: 4 }}>{c.emoji} {c.name}</h2>
             {!list.length && <p className="muted small" style={{ margin: 0 }}>Aún nada. Mándale el enlace a Claude o añádelo con el +.</p>}
             {(SPLIT.includes(c.name) ? (['video', 'short', 'ambos'] as Format[]) : [null]).map((f) => {
               const sub = f ? list.filter((i) => i.format === f) : list
@@ -82,7 +81,7 @@ export function Inspiracion() {
               return (
                 <div key={f ?? 'all'} className="stack" style={{ gap: 0 }}>
                   {f && <span className="eyebrow" style={{ margin: '8px 0 2px' }}>{FORMAT_LABEL[f]}</span>}
-                  {sub.map((i) => <InspRow key={i.id} i={i} onOpen={() => setEdit(i)} />)}
+                  {sub.map((i) => <InspRow key={i.id} i={i} />)}
                 </div>
               )
             })}
@@ -96,24 +95,56 @@ export function Inspiracion() {
   )
 }
 
-function InspRow({ i, onOpen }: { i: Insp; onOpen: () => void }) {
-  const href = linkOf(i)
+function InspRow({ i }: { i: Insp; onOpen?: () => void }) {
   return (
-    <div className="check-row top" style={{ cursor: 'pointer', padding: '10px 0', gap: 12 }} onClick={onOpen}>
-      {i.image_url && <img src={i.image_url} alt="" className="insp-thumb" />}
-      <div className="stack" style={{ gap: 4, flex: 1, minWidth: 0 }}>
-        <span className="row" style={{ gap: 6, flexWrap: 'wrap' }}>
-          <b style={{ fontSize: 15 }}>{i.title}</b>
-          {i.source !== 'alba' && <span className={`pill xs src-${i.source}`}>{SOURCE_EMOJI[i.source]} {SOURCE_LABEL[i.source]}</span>}
-        </span>
-        {i.note && <span className="muted small" style={{ lineHeight: 1.45 }}>{i.note}</span>}
-      </div>
-      {href && <a className="icon-btn" href={href} target="_blank" rel="noreferrer" onClick={(e) => e.stopPropagation()} aria-label={i.url ? 'Abrir enlace' : 'Buscar su canal'} title={i.url ? 'Abrir' : 'Buscar su canal'}><ArrowSquareOut size={16} /></a>}
-    </div>
+    <button className="list-row" onClick={() => navigate(`insp/${i.id}`)}>
+      {i.image_url && <img src={i.image_url} alt="" className="list-thumb" />}
+      <span className="stack" style={{ gap: 4, flex: 1, minWidth: 0 }}>
+        <b className="list-title">{i.title}</b>
+        {i.source !== 'alba' && <span><span className={`pill xs src-${i.source}`}>{SOURCE_EMOJI[i.source]} {SOURCE_LABEL[i.source]}</span></span>}
+      </span>
+      <span className="muted">›</span>
+    </button>
   )
 }
 
-function InspForm({ item, defaultCat, onClose, onSaved }: { item: Insp | null; defaultCat: string; onClose: () => void; onSaved: () => void }) {
+/** Página de una inspiración o creadora */
+export function InspPage({ id, go }: { id: string; go: (t: string) => void }) {
+  const [item, setItem] = useState<Insp | null | undefined>(undefined)
+  const [edit, setEdit] = useState(false)
+  const load = async () => {
+    const { data } = await supabase.from('inspirations').select('id, category, title, url, note, source, format, image_url').eq('id', id).maybeSingle()
+    setItem((data as Insp) ?? null)
+  }
+  useEffect(() => { load() }, [id])
+  if (item === undefined) return null
+  if (item === null) return <p className="note">Ya no existe. <button className="btn ghost sm" onClick={() => go('inspiracion')}>Ir a Inspiración</button></p>
+  const href = linkOf(item)
+  return (
+    <>
+      <button className="btn ghost sm" style={{ alignSelf: 'flex-start', marginLeft: -8 }} onClick={() => go('inspiracion')}><ArrowLeft size={16} /> Inspiración</button>
+      <header className="stack" style={{ gap: 8 }}>
+        <p className="eyebrow">{emojiOf(item.category)} {item.category}{item.format !== 'ambos' ? ` · ${item.format === 'short' ? '📱 Short' : '🎞️ Vídeo largo'}` : ''}</p>
+        <h1 className="page-title">{item.title}</h1>
+        <span className="row wrap" style={{ gap: 6 }}>
+          <span className={`pill xs src-${item.source}`}>{SOURCE_EMOJI[item.source]} {SOURCE_LABEL[item.source]}</span>
+        </span>
+      </header>
+      {item.image_url && <a href={item.image_url} target="_blank" rel="noreferrer"><img src={item.image_url} alt="" style={{ width: '100%', maxHeight: 460, objectFit: 'cover', borderRadius: 20, display: 'block' }} /></a>}
+      <section className="card" style={{ gap: 10 }}>
+        <h2 className="h2">Qué me gusta</h2>
+        {item.note ? <Md text={item.note} /> : <p className="muted small" style={{ margin: 0 }}>Aún sin notas.</p>}
+      </section>
+      <div className="row wrap" style={{ gap: 8 }}>
+        {href && <a className="btn" href={href} target="_blank" rel="noreferrer"><ArrowSquareOut size={18} /> {item.url ? 'Abrir' : 'Buscar su canal'}</a>}
+        <button className="btn secondary" onClick={() => setEdit(true)}><PencilSimple size={18} /> Editar</button>
+      </div>
+      {edit && <InspForm item={item} defaultCat={item.category} onClose={() => setEdit(false)} onSaved={() => { load() }} onDeleted={() => go('inspiracion')} />}
+    </>
+  )
+}
+
+function InspForm({ item, defaultCat, onClose, onSaved, onDeleted }: { item: Insp | null; defaultCat: string; onClose: () => void; onSaved: () => void; onDeleted?: () => void }) {
   const [category, setCategory] = useState(item?.category ?? defaultCat)
   const [title, setTitle] = useState(item?.title ?? '')
   const [url, setUrl] = useState(item?.url ?? '')
@@ -141,7 +172,7 @@ function InspForm({ item, defaultCat, onClose, onSaved }: { item: Insp | null; d
   }
   const remove = async () => {
     if (!item || !confirm('¿Borrar esta inspiración?')) return
-    await supabase.from('inspirations').delete().eq('id', item.id); onSaved(); onClose()
+    await supabase.from('inspirations').delete().eq('id', item.id); onClose(); if (onDeleted) onDeleted(); else onSaved()
   }
   return (
     <Sheet onClose={onClose} label="Inspiración">

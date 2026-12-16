@@ -183,7 +183,7 @@ function EntryForm({ entry, videoId, next, onClose, onSaved }: { entry: Entry | 
 function TitleInput({ video, onSave }: { video: Video; onSave: (t: string) => void }) {
   const [v, setV] = useState(video.title)
   useEffect(() => setV(video.title), [video.title])
-  return <textarea className="h1 title-input" rows={1} value={v} onChange={(e) => setV(e.target.value)} onBlur={() => v.trim() && v !== video.title && onSave(v.trim())} aria-label="Título" />
+  return <textarea className="page-title title-input" rows={1} value={v} onChange={(e) => setV(e.target.value)} onBlur={() => v.trim() && v !== video.title && onSave(v.trim())} aria-label="Título" />
 }
 function DescInput({ video, onSave }: { video: Video; onSave: (t: string) => void }) {
   const [v, setV] = useState(video.description ?? '')

@@ -35,7 +35,7 @@ export function IdeaPage({ id, go }: { id: string; go: (t: string) => void }) {
 
       <header className="stack" style={{ gap: 8 }}>
         <p className="eyebrow">{SOURCE_EMOJI[idea.source]} {SOURCE_LABEL[idea.source]} · {short(idea.created_on)}</p>
-        <textarea className="h1 title-input" rows={1} value={name} onChange={(e) => setName(e.target.value)}
+        <textarea className="page-title title-input" rows={1} value={name} onChange={(e) => setName(e.target.value)}
           onBlur={() => name.trim() && name !== idea.idea && save({ idea: name.trim() })} aria-label="Idea" />
       </header>
 

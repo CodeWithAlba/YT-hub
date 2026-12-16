@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
-import { ArrowSquareOut, Lightbulb, X } from '@phosphor-icons/react'
+import { ArrowLeft, ArrowSquareOut, Lightbulb, X } from '@phosphor-icons/react'
+import { navigate } from '../lib/nav'
 import { supabase } from '../lib/supabase'
 import { useStore } from '../lib/store'
 import { short } from '../lib/dates'
@@ -26,37 +27,14 @@ function Facts({ i }: { i: Item }) {
   return <span className="muted small" style={{ fontWeight: 600 }}>{bits.join(' · ')}</span>
 }
 
-/** Radar: qué funciona en tu nicho y en canales de tu tamaño, y cómo podrías sumarte tú */
+/** Radar: lista limpia; cada hallazgo se abre en su página */
 export function Radar() {
-  const { addIdea } = useStore()
   const [items, setItems] = useState<Item[] | null>(null)
   const [view, setView] = useState<'nuevo' | 'guardado'>('nuevo')
-  const [msg, setMsg] = useState<string | null>(null)
-
-  const load = async () => {
-    const { data } = await supabase.from('radar_items').select('*').neq('status', 'descartado').order('week', { ascending: false }).order('created_at')
-    setItems((data ?? []) as Item[])
-  }
-  useEffect(() => { load() }, [])
-  useEffect(() => { if (!msg) return; const t = setTimeout(() => setMsg(null), 3000); return () => clearTimeout(t) }, [msg])
-
-  const setStatus = async (i: Item, status: Item['status']) => {
-    setItems((xs) => (xs ?? []).map((x) => (x.id === i.id ? { ...x, status } : x)).filter((x) => x.status !== 'descartado'))
-    await supabase.from('radar_items').update({ status }).eq('id', i.id)
-  }
-  const toIdea = async (i: Item) => {
-    await addIdea({
-      idea: i.title,
-      description: i.angle,
-      inspiration: [i.why, i.url].filter(Boolean).join(' ') || null,
-      format: /short/i.test(i.title + (i.angle ?? '')) ? 'Short' : 'Vídeo largo',
-      season: 'Cualquiera',
-      source: i.source,
-    })
-    await setStatus(i, 'guardado')
-    setMsg('Guardada en Ideas 💡')
-  }
-
+  useEffect(() => {
+    supabase.from('radar_items').select('*').neq('status', 'descartado').order('week', { ascending: false }).order('created_at')
+      .then(({ data }) => setItems((data ?? []) as Item[]))
+  }, [])
   const list = (items ?? []).filter((i) => i.status === view)
   const weeks = [...new Set(list.map((i) => i.week))]
   const fresh = (items ?? []).filter((i) => i.status === 'nuevo').length
@@ -73,35 +51,73 @@ export function Radar() {
       </div>
       {items && !list.length && <p className="note">{view === 'nuevo' ? 'Nada nuevo por ahora. Cuando Claude encuentre algo, saldrá aquí.' : 'Aún no has guardado nada del radar.'}</p>}
       {weeks.map((w) => (
-        <section key={w} className="stack" style={{ gap: 10 }}>
+        <section key={w} className="stack" style={{ gap: 8 }}>
           <span className="eyebrow">Semana del {short(w)}</span>
-          {list.filter((i) => i.week === w).map((i) => (
-            <article key={i.id} className="card" style={{ gap: 8 }}>
-              <div className="between" style={{ alignItems: 'flex-start', gap: 8 }}>
-                <span className="row" style={{ gap: 6, flexWrap: 'wrap' }}>
-                  <span className="pill xs">{KIND[i.kind]}</span>
-                  <span className={`pill xs src-${i.source}`}>{SOURCE_EMOJI[i.source]} {SOURCE_LABEL[i.source]}</span>
+          <div className="card list-card">
+            {list.filter((i) => i.week === w).map((i) => (
+              <button key={i.id} className="list-row" onClick={() => navigate(`hallazgo/${i.id}`)}>
+                <span className="stack" style={{ gap: 4, flex: 1, minWidth: 0 }}>
+                  <span className="muted small" style={{ fontWeight: 600 }}>{KIND[i.kind]}</span>
+                  <b className="list-title">{i.title}</b>
+                  <Facts i={i} />
                 </span>
-                {view === 'nuevo' && <button className="icon-btn" onClick={() => setStatus(i, 'descartado')} aria-label="Descartar"><X size={16} /></button>}
-              </div>
-              <b style={{ fontSize: 16, lineHeight: 1.35 }}>{i.title}</b>
-              <Facts i={i} />
-              {i.metric && <span className="small" style={{ color: 'var(--ok)', fontWeight: 700 }}>{i.metric}</span>}
-              {i.why && <p style={{ margin: 0, fontSize: 14.5, lineHeight: 1.5, color: 'var(--ink-2)' }}>{i.why}</p>}
-              {i.angle && (
-                <div className="angle">
-                  <span className="small" style={{ fontWeight: 700 }}>Cómo lo harías tú</span>
-                  <span style={{ fontSize: 14.5, lineHeight: 1.5 }}>{i.angle}</span>
-                </div>
-              )}
-              <div className="row wrap" style={{ gap: 6 }}>
-                {i.url && <a className="btn secondary sm" href={i.url} target="_blank" rel="noreferrer"><ArrowSquareOut size={15} /> Ver</a>}
-                {view === 'nuevo' && <button className="btn sm" onClick={() => toIdea(i)}><Lightbulb size={15} /> Guardar como idea</button>}
-              </div>
-            </article>
-          ))}
+                <span className="muted">›</span>
+              </button>
+            ))}
+          </div>
         </section>
       ))}
+    </>
+  )
+}
+
+/** Página de un hallazgo del radar: por qué funciona, cómo lo harías tú y qué hacer con él */
+export function RadarPage({ id, go }: { id: string; go: (t: string) => void }) {
+  const { addIdea } = useStore()
+  const [i, setI] = useState<Item | null | undefined>(undefined)
+  const [msg, setMsg] = useState<string | null>(null)
+  useEffect(() => { supabase.from('radar_items').select('*').eq('id', id).maybeSingle().then(({ data }) => setI((data as Item) ?? null)) }, [id])
+  useEffect(() => { if (!msg) return; const t = setTimeout(() => setMsg(null), 3000); return () => clearTimeout(t) }, [msg])
+  if (i === undefined) return null
+  if (i === null) return <p className="note">Ya no existe. <button className="btn ghost sm" onClick={() => go('radar')}>Ir al Radar</button></p>
+
+  const setStatus = async (status: Item['status']) => {
+    setI({ ...i, status })
+    await supabase.from('radar_items').update({ status }).eq('id', i.id)
+  }
+  const toIdea = async () => {
+    await addIdea({
+      idea: i.title,
+      description: i.angle,
+      inspiration: [i.why, i.metric, i.url].filter(Boolean).join('\n\n') || null,
+      format: /short/i.test(i.title + (i.angle ?? '')) ? 'Short' : 'Vídeo largo',
+      season: 'Cualquiera',
+      source: i.source,
+    })
+    await setStatus('guardado')
+    setMsg('Guardada en Ideas 💡')
+  }
+
+  return (
+    <>
+      <button className="btn ghost sm" style={{ alignSelf: 'flex-start', marginLeft: -8 }} onClick={() => go('radar')}><ArrowLeft size={16} /> Radar</button>
+      <header className="stack" style={{ gap: 8 }}>
+        <p className="eyebrow">{KIND[i.kind]} · semana del {short(i.week)}</p>
+        <h1 className="page-title">{i.title}</h1>
+        <span className="row wrap" style={{ gap: 6 }}>
+          <span className={`pill xs src-${i.source}`}>{SOURCE_EMOJI[i.source]} {SOURCE_LABEL[i.source]}</span>
+        </span>
+        <Facts i={i} />
+      </header>
+      {i.metric && <section className="card" style={{ gap: 4 }}><span className="muted small" style={{ fontWeight: 600 }}>El dato</span><b style={{ color: 'var(--ok)', fontSize: 17 }}>{i.metric}</b></section>}
+      {i.why && <section className="card" style={{ gap: 6 }}><h2 className="h2">Por qué funciona</h2><p style={{ margin: 0, fontSize: 15, lineHeight: 1.55, color: 'var(--ink-2)' }}>{i.why}</p></section>}
+      {i.angle && <div className="angle"><span className="small" style={{ fontWeight: 700 }}>Cómo lo harías tú</span><span style={{ fontSize: 15, lineHeight: 1.55 }}>{i.angle}</span></div>}
+      <div className="row wrap" style={{ gap: 8 }}>
+        {i.url && <a className="btn secondary" href={i.url} target="_blank" rel="noreferrer"><ArrowSquareOut size={18} /> Ver</a>}
+        {i.status === 'nuevo' && <button className="btn" onClick={toIdea}><Lightbulb size={18} /> Guardar como idea</button>}
+        {i.status === 'nuevo' && <button className="btn ghost" onClick={async () => { await setStatus('descartado'); go('radar') }}><X size={18} /> Descartar</button>}
+        {i.status === 'guardado' && <span className="pill ok">Guardado en Ideas ✓</span>}
+      </div>
       {msg && <div className="toast" role="status">{msg}</div>}
     </>
   )

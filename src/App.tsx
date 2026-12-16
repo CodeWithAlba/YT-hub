@@ -8,15 +8,15 @@ import { Tablero } from './screens/Tablero'
 import { Ideas } from './screens/Ideas'
 import { Ajustes } from './screens/Ajustes'
 import { Canal } from './screens/Canal'
-import { Inspiracion } from './screens/Inspiracion'
+import { Inspiracion, InspPage } from './screens/Inspiracion'
 import { Estadisticas } from './screens/Estadisticas'
-import { Radar } from './screens/Radar'
+import { Radar, RadarPage } from './screens/Radar'
 import { UndoToast } from './components/Bits'
 import { VideoPage } from './screens/VideoPage'
 import { IdeaPage } from './screens/IdeaPage'
 import { navigate } from './lib/nav'
 
-const TABS = ['hoy', 'calendario', 'tablero', 'ideas', 'inspiracion', 'canal', 'estadisticas', 'radar', 'ajustes', 'video', 'idea'] as const
+const TABS = ['hoy', 'calendario', 'tablero', 'ideas', 'inspiracion', 'canal', 'estadisticas', 'radar', 'ajustes', 'video', 'idea', 'insp', 'hallazgo'] as const
 type Tab = (typeof TABS)[number]
 
 const NAV: { group: string; items: { id: Tab; label: string; icon: React.ReactNode }[] }[] = [
@@ -85,7 +85,7 @@ function Shell() {
   const toggleMini = () => setMini((m) => { try { localStorage.setItem(MINI_KEY, m ? '0' : '1') } catch { /* nada */ } return !m })
   const nav = (t: Tab) => { setOpen(false); go(t) }
   const link = (t: { id: Tab; label: string; icon: React.ReactNode }) => (
-    <button key={t.id} className="side-link" aria-current={tab === t.id || (tab === 'video' && t.id === 'tablero') || (tab === 'idea' && t.id === 'ideas') ? 'page' : undefined} onClick={() => nav(t.id)} title={mini ? t.label : undefined}>
+    <button key={t.id} className="side-link" aria-current={tab === t.id || (tab === 'video' && t.id === 'tablero') || (tab === 'idea' && t.id === 'ideas') || (tab === 'insp' && t.id === 'inspiracion') || (tab === 'hallazgo' && t.id === 'radar') ? 'page' : undefined} onClick={() => nav(t.id)} title={mini ? t.label : undefined}>
       {t.icon}<span className="side-label">{t.label}</span>
     </button>
   )
@@ -126,6 +126,8 @@ function Shell() {
         {tab === 'ajustes' && <Ajustes go={go} />}
         {tab === 'video' && arg && <VideoPage key={arg} id={arg} go={go} />}
         {tab === 'idea' && arg && <IdeaPage key={arg} id={arg} go={go} />}
+        {tab === 'insp' && arg && <InspPage key={arg} id={arg} go={go} />}
+        {tab === 'hallazgo' && arg && <RadarPage key={arg} id={arg} go={go} />}
       </main>
       <UndoToast />
     </div>

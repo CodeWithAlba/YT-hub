@@ -256,3 +256,10 @@ button:focus:not(:focus-visible) { outline: none; }
 .insp-thumb { width: 64px; height: 64px; border-radius: 12px; object-fit: cover; flex-shrink: 0; background: var(--soft); }
 .mini-select { width: auto; flex-shrink: 0; min-height: 32px; padding: 0 28px 0 10px; font-size: 13px; border-radius: 99px; }
 .card.news-card { flex-direction: row; }
+.page-title { font-size: 26px; line-height: 1.2; font-weight: 800; letter-spacing: -.03em; color: var(--ink); margin: 0; }
+@media (min-width: 900px) { .page-title { font-size: 32px; } }
+.list-card { padding: 4px 18px; gap: 0; }
+.list-row { display: flex; align-items: center; gap: 10px; width: 100%; padding: 13px 0; border: none; border-bottom: 1px solid #F0F0EE; background: none; font: inherit; color: inherit; text-align: left; cursor: pointer; }
+.list-row:last-child { border-bottom: none; }
+.list-title { font-size: 15.5px; line-height: 1.35; }
+.list-thumb { width: 44px; height: 44px; border-radius: 10px; object-fit: cover; flex-shrink: 0; background: var(--soft); }
