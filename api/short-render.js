@@ -5,6 +5,8 @@
 import { writeFile, mkdtemp, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
+import { spawnSync } from 'node:child_process'
+import ffmpegPath from 'ffmpeg-static'
 import { renderShort } from './_render.js'
 
 const SUPABASE_URL = 'https://ofliepzwibucidhsnacr.supabase.co'
@@ -59,5 +61,10 @@ async function handler(req) {
   }
 }
 
+// Comprobación: ¿está el programa de vídeo disponible?
+export const GET = () => {
+  const r = spawnSync(ffmpegPath, ['-version'])
+  return json(r.status === 0 ? 200 : 500, { ffmpeg: (r.stdout?.toString() ?? String(r.error)).split('\n')[0] })
+}
 export const POST = handler
 export const OPTIONS = handler
