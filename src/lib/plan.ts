@@ -9,6 +9,12 @@ export const DAY_KIND: Record<number, string | null> = {
   1: 'Ratito (si te apetece)', 2: null, 3: 'Tarde larga', 4: 'Ratito (si te apetece)', 5: 'Cierre en la cafetería ☕', 6: null, 7: null,
 }
 export const mins = (s: Size) => (s === 'tarde' ? 90 : 30)
+
+/** Fases de un vídeo nuevo: planificar y editar van en tus huecos de siempre; grabar, en días de grabación */
+export type Phase = 'plan' | 'grabar' | 'editar'
+export const stepPhase = (name: string): Phase => (/^grabar$/i.test(name.trim()) ? 'grabar' : /^plan/i.test(name.trim()) ? 'plan' : 'editar')
+/** Días de grabación (minutos por día de la semana): de momento, fines de semana */
+export const REC_CAP: Record<number, number> = { 1: 0, 2: 0, 3: 0, 4: 0, 5: 0, 6: 180, 7: 180 }
 const HORIZON = 200
 
 export interface Slot { step: Step; video: Video; day: string; extra?: boolean }
@@ -34,7 +40,8 @@ export const capFor = (day: string, caps: DayCap[]) => caps.find((c) => c.day ==
 export function makePlan(videos: Video[], steps: Step[], skips: Skip[], today = hoy(), caps: DayCap[] = []): Plan {
   const rem: number[] = Array.from({ length: HORIZON }, (_, i) => capFor(addDays(today, i), caps))
   const extra: number[] = Array.from({ length: HORIZON }, (_, i) => (caps.some((c) => c.day === addDays(today, i)) ? 0 : EXTRA_CAP[isoDow(addDays(today, i))]))
-  for (const s of skips) { const i = diffDays(today, s.day); if (i >= 0 && i < HORIZON) { rem[i] = 0; extra[i] = 0 } }
+  const rec: number[] = Array.from({ length: HORIZON }, (_, i) => REC_CAP[isoDow(addDays(today, i))])
+  for (const s of skips) { const i = diffDays(today, s.day); if (i >= 0 && i < HORIZON) { rem[i] = 0; extra[i] = 0; rec[i] = 0 } }
   const doneToday = steps.filter((s) => s.done_at && localDay(s.done_at) === today).reduce((a, s) => a + mins(s.size), 0)
   rem[0] = Math.max(0, rem[0] - doneToday)
   extra[0] = Math.max(0, extra[0] - doneToday)
@@ -46,22 +53,24 @@ export function makePlan(videos: Video[], steps: Step[], skips: Skip[], today = 
     .filter((v) => isActive(v.status) && v.publish_date)
     .sort((a, b) => (a.status === 'edicion' ? -1 : b.status === 'edicion' ? 1 : a.publish_date! < b.publish_date! ? -1 : a.publish_date! > b.publish_date! ? 1 : a.created_at < b.created_at ? -1 : 1))
 
-  type Pick = { i: number; extra: boolean }
+  type Pick = { i: number; extra: boolean; rec?: boolean }
   // Un vídeo detrás de otro: en la tablet solo cabe uno, así que el siguiente empieza cuando acaba el anterior
   let startAt = 0
   const simulate = (pending: Step[], useExtra: boolean, limit: number, partial = false): Pick[] | null => {
-    const r = [...rem], x = [...extra]
+    const r = [...rem], x = [...extra], g = [...rec]
     const picks: Pick[] = []
     let last = startAt
     for (const s of pending) {
       const need = mins(s.size)
+      const isRec = stepPhase(s.name) === 'grabar'
       let found: Pick | null = null
       for (let i = last; i < Math.min(limit, HORIZON); i++) {
+        if (isRec) { if (g[i] >= need) { found = { i, extra: false, rec: true }; break } continue }
         if (r[i] >= need) { found = { i, extra: false }; break }
         if (useExtra && x[i] >= need) { found = { i, extra: true }; break }
       }
       if (!found) return partial ? picks : null
-      if (found.extra) x[found.i] -= need; else r[found.i] -= need
+      if (found.rec) g[found.i] -= need; else if (found.extra) x[found.i] -= need; else r[found.i] -= need
       picks.push(found); last = found.i
     }
     return picks
@@ -80,7 +89,7 @@ export function makePlan(videos: Video[], steps: Step[], skips: Skip[], today = 
     }
     picks.forEach((pk, k) => {
       const need = mins(pending[k].size)
-      if (pk.extra) extra[pk.i] -= need; else rem[pk.i] -= need
+      if (pk.rec) rec[pk.i] -= need; else if (pk.extra) extra[pk.i] -= need; else rem[pk.i] -= need
       const day = addDays(today, pk.i)
       if (!byDay.has(day)) byDay.set(day, [])
       byDay.get(day)!.push({ step: pending[k], video: v, day, extra: pk.extra })

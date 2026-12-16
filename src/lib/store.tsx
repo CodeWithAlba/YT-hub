@@ -2,7 +2,14 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useState, t
 import type { Session } from '@supabase/supabase-js'
 import { supabase } from './supabase'
 import { FLOWS } from './flows'
-import { makePlan, type DayCap, type Plan } from './plan'
+import { stepPhase, type Phase, makePlan, type DayCap, type Plan } from './plan'
+
+const ORDER: Status[] = ['idea', 'planificacion', 'grabacion', 'grabado', 'edicion', 'editado', 'listo', 'subido']
+/** A qué estado pasa un vídeo al terminar un paso de esa fase (null = se queda como está) */
+function nextStatus(cur: Status, phase: Phase, grabarPendiente: boolean): Status | null {
+  const target: Status = phase === 'plan' ? (grabarPendiente ? 'grabacion' : 'grabado') : phase === 'grabar' ? 'grabado' : 'edicion'
+  return ORDER.indexOf(target) > ORDER.indexOf(cur) ? target : null
+}
 import { today } from './dates'
 import { assignColors, isActive, type Flow, type Idea, type Skip, type Status, type Step, type Video } from './types'
 
@@ -130,6 +137,10 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     const video = videos.find((v) => v.id === step.video_id)
     if (video && done_at && rest.every((s) => s.done_at) && isActive(video.status)) {
       await updateVideo(video.id, { status: 'listo' })
+    } else if (video && done_at) {
+      // El estado avanza solo (nunca hacia atrás): plan → en grabación → grabado → en edición
+      const next = nextStatus(video.status, stepPhase(step.name), rest.some((s) => stepPhase(s.name) === 'grabar' && !s.done_at))
+      if (next) await updateVideo(video.id, { status: next })
     }
   }
 
