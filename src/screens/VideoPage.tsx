@@ -7,6 +7,7 @@ import { addDays, nice } from '../lib/dates'
 import { FLOW_LABEL, SOURCE_EMOJI, STATUS_EMOJI, STATUS_LABEL, STATUS_ORDER, isActive, videoColor, type Source, type Status, type Video } from '../lib/types'
 import { Md, toggleLine } from '../components/Md'
 import { Sheet } from '../components/Sheet'
+import { ShortMaker } from '../components/ShortMaker'
 
 type Kind = 'ganchos' | 'guion' | 'plan' | 'decision' | 'pendiente' | 'nota' | 'enlace'
 interface Entry { id: string; video_id: string; kind: Kind; title: string | null; body: string; sort: number; source: Source; created_at: string }
@@ -97,6 +98,8 @@ export function VideoPage({ id, go }: { id: string; go: (t: string) => void }) {
             <AutoText label="📝 Bloc de notas" value={video.notes} placeholder="Lo que se te ocurra: qué hay grabado, ideas sueltas…" onSave={(notes) => set({ notes })} />
             <AutoText label="✨ Lo que he aprendido" value={video.learned} placeholder="La soltura también cuenta: qué te ha salido más fácil esta vez" onSave={(learned) => set({ learned })} />
           </section>
+
+          {video.kind === 'short' && <ShortMaker videoId={video.id} title={video.title} />}
         </div>
 
         <div className="stack" style={{ gap: 12 }}>
