@@ -28,6 +28,7 @@ export function Estadisticas() {
   const [prev, setPrev] = useState<Map<string, number>>(new Map())
   const [insight, setInsight] = useState<Insight | null>(null)
   const [showAll, setShowAll] = useState(false)
+  const [more, setMore] = useState(false)
 
   useEffect(() => {
     if (!days?.length) return
@@ -55,7 +56,8 @@ export function Estadisticas() {
   const weekAgo = now && days.find((x) => x.day <= addDaysIso(now.day, -7))
   const fresh = comments.filter(isNew)
   const pending = comments.filter((c) => !c.answered)
-  const list = showAll ? comments : pending.slice(0, 8)
+  const base = showAll ? comments : pending
+  const list = more ? base : base.slice(0, 2)
 
   return (
     <>
@@ -92,14 +94,13 @@ export function Estadisticas() {
           <h2 className="h2">💬 Comentarios {fresh.length > 0 && <span className="pill accent" style={{ marginLeft: 4 }}>{fresh.length} {fresh.length === 1 ? 'nuevo' : 'nuevos'}</span>}</h2>
           {fresh.length > 0 && <button className="btn ghost sm" onClick={() => markSeen(fresh.map((c) => c.id))}>Marcar vistos</button>}
         </div>
-        {!comments.length && <p className="muted small" style={{ margin: 0 }}>Cuando te escriban, aparecerán aquí para que los contestes.</p>}
+        {!comments.length && <p className="muted small" style={{ margin: 0 }}>No hay comentarios de los últimos 3 meses. Cuando te escriban, saldrán aquí.</p>}
         {comments.length > 0 && !list.length && <p className="muted small" style={{ margin: 0 }}>Todo contestado 🩷</p>}
         {list.map((c) => <CommentRow key={c.id} c={c} onSeen={() => markSeen([c.id])} onAnswered={(v) => setAnswered(c.id, v)} />)}
-        {comments.length > 0 && (
-          <button className="btn ghost sm" style={{ alignSelf: 'flex-start', marginTop: 4 }} onClick={() => setShowAll((s) => !s)}>
-            {showAll ? 'Ver solo los pendientes' : `Ver todos (${comments.length})`}
-          </button>
-        )}
+        <div className="row wrap" style={{ gap: 6, marginTop: 4 }}>
+          {base.length > 2 && <button className="btn secondary sm" onClick={() => setMore((m) => !m)}>{more ? 'Ver menos' : `Ver más (${base.length - 2})`}</button>}
+          {comments.length > pending.length && <button className="btn ghost sm" onClick={() => setShowAll((s) => !s)}>{showAll ? 'Solo los pendientes' : 'Incluir contestados'}</button>}
+        </div>
       </section>
 
       {now && (

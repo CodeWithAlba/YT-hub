@@ -32,7 +32,7 @@ export function useChannel() {
   const load = async () => {
     const [{ data: d }, { data: c }] = await Promise.all([
       supabase.from('yt_channel_daily').select('day, subscribers, views, video_count').order('day', { ascending: false }).limit(60),
-      supabase.from('yt_comments').select('*').order('published_at', { ascending: false }).limit(60),
+      supabase.from('yt_comments').select('*').gte('published_at', new Date(Date.now() - 90 * 864e5).toISOString()).order('published_at', { ascending: false }).limit(60),
     ])
     setDays((d ?? []) as ChannelDay[])
     setComments((c ?? []) as Comment[])

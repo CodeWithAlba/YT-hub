@@ -8,8 +8,23 @@ import { SOURCE_EMOJI, SOURCE_LABEL, type Source } from '../lib/types'
 interface Item {
   id: string; week: string; kind: 'tema' | 'video' | 'creadora' | 'formato'; title: string; url: string | null
   why: string | null; angle: string | null; metric: string | null; source: Source; status: 'nuevo' | 'guardado' | 'descartado'
+  ref_date: string | null; channel_name: string | null; channel_subs: number | null; ref_views: number | null
 }
-const KIND: Record<Item['kind'], string> = { tema: '🔥 Tema', video: '▶️ Vídeo que funciona', creadora: '👀 Creadora a seguir', formato: '🎬 Formato' }
+const KIND: Record<Item['kind'], string> = { tema: '🔥 Tema', video: '▶️ Vídeo que funciona', creadora: '👀 Creadora a seguir', formato: '🎬 Formato que funciona' }
+const compact = (n: number) => n >= 1000 ? `${(n / 1000).toLocaleString('es-ES', { maximumFractionDigits: n >= 10000 ? 0 : 1 })} mil` : String(n)
+const longDate = (d: string) => new Date(d + 'T12:00:00').toLocaleDateString('es-ES', { day: 'numeric', month: 'short', year: 'numeric' })
+
+/** Fecha del vídeo, canal y su tamaño: para saber si es reciente y si es un canal como el tuyo */
+function Facts({ i }: { i: Item }) {
+  const bits = [
+    i.ref_date && (i.kind === 'creadora' ? null : `📅 ${longDate(i.ref_date)}`),
+    i.channel_name && i.kind !== 'creadora' && `de ${i.channel_name}`,
+    i.channel_subs != null && `👥 ${compact(i.channel_subs)} subs`,
+    i.ref_views != null && i.kind !== 'creadora' && `👁 ${compact(i.ref_views)} visitas`,
+  ].filter(Boolean)
+  if (!bits.length) return <span className="muted small">📅 Sin fecha todavía</span>
+  return <span className="muted small" style={{ fontWeight: 600 }}>{bits.join(' · ')}</span>
+}
 
 /** Radar: qué funciona en tu nicho y en canales de tu tamaño, y cómo podrías sumarte tú */
 export function Radar() {
@@ -51,7 +66,6 @@ export function Radar() {
       <header className="stack" style={{ gap: 6 }}>
         <p className="eyebrow">Tendencias</p>
         <h1 className="h1">Radar</h1>
-        <p className="muted small" style={{ margin: 0 }}>Lo que les funciona a canales de tu tamaño y de tu nicho, de qué se está hablando y cómo podrías aportar tú. Lo va rellenando Claude con vidIQ; también puedes pedirle que mire un tema concreto.</p>
       </header>
       <div className="seg sm">
         <button aria-pressed={view === 'nuevo'} onClick={() => setView('nuevo')}>Por revisar{fresh ? ` · ${fresh}` : ''}</button>
@@ -71,6 +85,7 @@ export function Radar() {
                 {view === 'nuevo' && <button className="icon-btn" onClick={() => setStatus(i, 'descartado')} aria-label="Descartar"><X size={16} /></button>}
               </div>
               <b style={{ fontSize: 16, lineHeight: 1.35 }}>{i.title}</b>
+              <Facts i={i} />
               {i.metric && <span className="small" style={{ color: 'var(--ok)', fontWeight: 700 }}>{i.metric}</span>}
               {i.why && <p style={{ margin: 0, fontSize: 14.5, lineHeight: 1.5, color: 'var(--ink-2)' }}>{i.why}</p>}
               {i.angle && (

@@ -12,8 +12,10 @@ import { Inspiracion } from './screens/Inspiracion'
 import { Estadisticas } from './screens/Estadisticas'
 import { Radar } from './screens/Radar'
 import { UndoToast } from './components/Bits'
+import { VideoPage } from './screens/VideoPage'
+import { navigate } from './lib/nav'
 
-const TABS = ['hoy', 'calendario', 'tablero', 'ideas', 'inspiracion', 'canal', 'estadisticas', 'radar', 'ajustes'] as const
+const TABS = ['hoy', 'calendario', 'tablero', 'ideas', 'inspiracion', 'canal', 'estadisticas', 'radar', 'ajustes', 'video'] as const
 type Tab = (typeof TABS)[number]
 
 const NAV: { group: string; items: { id: Tab; label: string; icon: React.ReactNode }[] }[] = [
@@ -46,7 +48,7 @@ function useTab(): [Tab, (t: string) => void, string | undefined] {
     window.addEventListener('hashchange', on)
     return () => window.removeEventListener('hashchange', on)
   }, [])
-  return [tab, (t: string) => { window.location.hash = t; window.scrollTo(0, 0) }, arg]
+  return [tab, navigate, arg]
 }
 
 const MINI_KEY = 'yt-hub:menu-mini'
@@ -58,13 +60,31 @@ function Shell() {
   const [open, setOpen] = useState(false)
   const [mini, setMini] = useState(readMini)
   useEffect(() => { document.body.style.overflow = open ? 'hidden' : '' }, [open])
+  // Gestos: deslizar desde la izquierda abre el menú; hacia la izquierda lo cierra
+  useEffect(() => {
+    let sx = 0, sy = 0, track = false
+    const start = (e: TouchEvent) => {
+      const t = e.touches[0]; sx = t.clientX; sy = t.clientY
+      track = window.innerWidth < 900 && (open || sx < 40) && !(e.target as HTMLElement).closest('.kcard, .board, .scroller, .md-table, input, textarea, select, .sheet')
+    }
+    const end = (e: TouchEvent) => {
+      if (!track) return
+      const t = e.changedTouches[0]; const dx = t.clientX - sx; const dy = Math.abs(t.clientY - sy)
+      if (dy > Math.abs(dx)) return
+      if (!open && dx > 60) setOpen(true)
+      else if (open && dx < -60) setOpen(false)
+    }
+    window.addEventListener('touchstart', start, { passive: true })
+    window.addEventListener('touchend', end, { passive: true })
+    return () => { window.removeEventListener('touchstart', start); window.removeEventListener('touchend', end) }
+  }, [open])
   if (loading && !session) return <div className="center"><span className="muted">Cargando…</span></div>
   if (!session) return <Login />
 
   const toggleMini = () => setMini((m) => { try { localStorage.setItem(MINI_KEY, m ? '0' : '1') } catch { /* nada */ } return !m })
   const nav = (t: Tab) => { setOpen(false); go(t) }
   const link = (t: { id: Tab; label: string; icon: React.ReactNode }) => (
-    <button key={t.id} className="side-link" aria-current={tab === t.id ? 'page' : undefined} onClick={() => nav(t.id)} title={mini ? t.label : undefined}>
+    <button key={t.id} className="side-link" aria-current={tab === t.id || (tab === 'video' && t.id === 'tablero') ? 'page' : undefined} onClick={() => nav(t.id)} title={mini ? t.label : undefined}>
       {t.icon}<span className="side-label">{t.label}</span>
     </button>
   )
@@ -92,7 +112,7 @@ function Shell() {
         </nav>
         {link({ id: 'ajustes', label: 'Ajustes', icon: <Gear size={22} /> })}
       </aside>
-      <main className={`main${tab === 'tablero' ? ' wide' : ''}`}>
+      <main className={`main${tab === 'tablero' ? ' wide' : tab === 'video' ? ' video' : ''}`}>
         {error && <div className="error">Algo ha fallado: {error} <button className="btn secondary sm" onClick={reload}>Reintentar</button></div>}
         {tab === 'hoy' && <Hoy go={go} />}
         {tab === 'calendario' && <Calendario key={arg ?? 'hoy'} initialDay={arg} />}
@@ -103,6 +123,7 @@ function Shell() {
         {tab === 'estadisticas' && <Estadisticas />}
         {tab === 'radar' && <Radar />}
         {tab === 'ajustes' && <Ajustes go={go} />}
+        {tab === 'video' && arg && <VideoPage key={arg} id={arg} go={go} />}
       </main>
       <UndoToast />
     </div>

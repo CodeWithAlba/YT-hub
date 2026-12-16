@@ -101,13 +101,52 @@ async function handler(req) {
         if (id) creators.push({ id: p.id, url: `https://www.youtube.com/channel/${id}`, found: s.items[0].snippet.channelTitle })
       }
     } catch { /* no pasa nada */ }
+    // Radar: fecha de cada vídeo, su canal y cuántos suscriptores tiene
+    let radar = []
+    try {
+      const pr = await fetch(`${SUPABASE_URL}/rest/v1/rpc/stats_pending_radar`, {
+        method: 'POST', headers: { apikey: SUPABASE_KEY, Authorization: `Bearer ${SUPABASE_KEY}`, 'Content-Type': 'application/json' },
+        body: JSON.stringify({ p_secret: body.secret }),
+      })
+      const pending = pr.ok ? await pr.json() : []
+      const vidOf = (u) => u.match(/youtu\.be\/([\w-]{11})/)?.[1] ?? u.match(/[?&]v=([\w-]{11})/)?.[1] ?? u.match(/shorts\/([\w-]{11})/)?.[1]
+      const chOf = (u) => u.match(/channel\/(UC[\w-]{22})/)?.[1]
+      const vids = [...new Set((pending ?? []).map((p) => vidOf(p.url)).filter(Boolean))]
+      const vmap = new Map()
+      if (vids.length) {
+        const vr = await yt('videos', { part: 'snippet,statistics', id: vids.slice(0, 50).join(',') })
+        for (const v of vr.items ?? []) vmap.set(v.id, v)
+      }
+      const chans = [...new Set([...(pending ?? []).map((p) => chOf(p.url)), ...[...vmap.values()].map((v) => v.snippet.channelId)].filter(Boolean))]
+      const cmap = new Map()
+      if (chans.length) {
+        const cr = await yt('channels', { part: 'snippet,statistics', id: chans.slice(0, 50).join(',') })
+        for (const ch of cr.items ?? []) cmap.set(ch.id, ch)
+      }
+      for (const p of pending ?? []) {
+        const v = vmap.get(vidOf(p.url))
+        const ch = cmap.get(v?.snippet.channelId ?? chOf(p.url))
+        if (!v && !ch) continue
+        radar.push({
+          id: p.id,
+          date: v ? v.snippet.publishedAt.slice(0, 10) : null,
+          views: v ? Number(v.statistics.viewCount ?? 0) : null,
+          channel: ch?.snippet.title ?? v?.snippet.channelTitle ?? null,
+          subs: ch && !ch.statistics.hiddenSubscriberCount ? Number(ch.statistics.subscriberCount ?? 0) : null,
+        })
+      }
+      if (radar.length) await fetch(`${SUPABASE_URL}/rest/v1/rpc/stats_radar_ingest`, {
+        method: 'POST', headers: { apikey: SUPABASE_KEY, Authorization: `Bearer ${SUPABASE_KEY}`, 'Content-Type': 'application/json' },
+        body: JSON.stringify({ p_secret: body.secret, p_items: radar }),
+      })
+    } catch { radar = [] }
     const r = await fetch(`${SUPABASE_URL}/rest/v1/rpc/stats_ingest`, {
       method: 'POST',
       headers: { apikey: SUPABASE_KEY, Authorization: `Bearer ${SUPABASE_KEY}`, 'Content-Type': 'application/json' },
       body: JSON.stringify({ p_secret: body.secret, p_channel: channel, p_videos: videos, p_comments: comments, p_creators: creators }),
     })
     const out = await r.json().catch(() => null)
-    return Response.json({ ok: r.ok, supabase: out, subscribers: channel.subscribers, videos: videos.length, comments: comments.length, creators }, { status: r.ok ? 200 : 500 })
+    return Response.json({ ok: r.ok, supabase: out, subscribers: channel.subscribers, videos: videos.length, comments: comments.length, creators, radar: radar.length }, { status: r.ok ? 200 : 500 })
   } catch (e) {
     return Response.json({ error: e.message }, { status: 500 })
   }

@@ -8,15 +8,15 @@ import { STATUS_EMOJI, STATUS_LABEL, STATUS_ORDER, type Flow, type Idea, type St
 
 /** Crear: primero vídeo o short; si es vídeo, ya grabado o nuevo */
 export function VideoForm({ onClose, idea }: { onClose: () => void; idea?: Idea }) {
-  const { addVideo, videos } = useStore()
+  const { addVideo } = useStore()
   const guess = idea?.format?.toLowerCase().includes('short') ? 'short' : idea ? 'video' : null
   const [kind, setKind] = useState<'video' | 'short' | null>(guess)
-  const [flow, setFlow] = useState<Flow>('grabado')
-  const [title, setTitle] = useState(idea?.idea ?? '')
-  const [description, setDescription] = useState(idea?.description ?? '')
+  const [flow, setFlow] = useState<Flow>(idea ? 'nuevo' : 'grabado')
+  // De una idea: sin el «Short:» delante (ya se sabe por el tipo) y con todo lo que tenía apuntado
+  const [title, setTitle] = useState((idea?.idea ?? '').replace(/^\s*short\s*[:·-]\s*/i, ''))
+  const [description, setDescription] = useState(idea ? [idea.description, idea.inspiration].filter(Boolean).join('\n\n') : '')
   const [date, setDate] = useState<string>(() => { const t = today(); const d = (3 - isoDow(t) + 7) % 7 || 7; return addDays(t, d + 7) })
   const [noDate, setNoDate] = useState(false)
-  const tabletBusy = videos.some((v) => v.status === 'edicion')
   const [status, setStatus] = useState<Status | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
@@ -25,7 +25,7 @@ export function VideoForm({ onClose, idea }: { onClose: () => void; idea?: Idea 
   const save = async (e: React.FormEvent) => {
     e.preventDefault()
     setBusy(true); setError(null)
-    const err = await addVideo({ title: title.trim(), description: description.trim() || null, flow: realFlow, publish_date: noDate ? null : date, status: status ?? (realFlow === 'nuevo' ? 'planificacion' : 'grabado'), idea_id: idea?.id ?? null })
+    const err = await addVideo({ title: title.trim(), description: description.trim() || null, flow: realFlow, publish_date: noDate ? null : date, status: status ?? 'idea', idea_id: idea?.id ?? null })
     setBusy(false)
     if (err) setError(err); else onClose()
   }
@@ -67,9 +67,9 @@ export function VideoForm({ onClose, idea }: { onClose: () => void; idea?: Idea 
           <input type="checkbox" checked={noDate} onChange={(e) => setNoDate(e.target.checked)} /> Sin fecha todavía
         </label>
         <label className="field">¿Dónde está?
-          <select value={status ?? (realFlow === 'nuevo' ? 'planificacion' : 'grabado')} onChange={(e) => setStatus(e.target.value as Status)}>
+          <select value={status ?? 'idea'} onChange={(e) => setStatus(e.target.value as Status)}>
             {STATUS_ORDER.filter((s) => s !== 'subido').map((s) => (
-              <option key={s} value={s} disabled={s === 'edicion' && tabletBusy}>{STATUS_EMOJI[s]} {STATUS_LABEL[s]}{s === 'edicion' && tabletBusy ? ' (tablet ocupada)' : ''}</option>
+              <option key={s} value={s}>{STATUS_EMOJI[s]} {STATUS_LABEL[s]}</option>
             ))}
           </select>
         </label>

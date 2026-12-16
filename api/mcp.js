@@ -107,6 +107,8 @@ const TOOLS = [
         categoria: { type: 'string', enum: ['Creadoras', 'Tipos de vídeo', 'Edición', 'Ganchos y guion', 'Planos y estética', 'Música y sonido', 'Miniaturas y títulos'] },
         titulo: { type: 'string' }, enlace: { type: 'string' }, nota: { type: 'string', description: 'Qué le gusta / qué quiere copiar' },
         origen: { type: 'string', enum: ['alba', 'claude', 'vidiq'], description: 'alba si te lo ha dicho ella; claude si lo propones tú; vidiq si sale de vidIQ' },
+        formato: { type: 'string', enum: ['ambos', 'video', 'short'], description: 'Si la referencia es para vídeos largos, Shorts o los dos' },
+        imagen: { type: 'string', description: 'URL pública de una imagen de referencia' },
       },
     },
     action: 'guardar_inspiracion',
@@ -178,6 +180,34 @@ const TOOLS = [
     action: 'actualizar_idea',
   },
   {
+    name: 'ver_video',
+    description: 'Lee la página completa de un vídeo: datos, pasos y todos sus apuntes (planes, decisiones, guion, pendientes, notas, enlaces). Úsalo antes de hablar con Alba de un vídeo concreto.',
+    inputSchema: { type: 'object', required: ['id'], properties: { id: { type: 'string' } } },
+    action: 'ver_video',
+  },
+  {
+    name: 'anotar_video',
+    description: 'Guarda en la página de un vídeo lo que habláis: un plan, una decisión que ha tomado, el guion, algo pendiente, una nota o un enlace. Para editar uno que ya existe, pasa apunte_id (y el texto completo). Formato del texto: "### " subtítulo, "- " lista, "1. " numerada, "[ ] " casilla, "> " cita, tablas con "| a | b |" (la primera fila es la cabecera), **negrita**, ``` bloque. Apunta solo decisiones que ella haya tomado como decisiones; lo tuyo, como plan o propuesta.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        video_id: { type: 'string' },
+        apunte_id: { type: 'string', description: 'Solo para editar un apunte existente' },
+        tipo: { type: 'string', enum: ['plan', 'decision', 'guion', 'pendiente', 'nota', 'enlace'] },
+        titulo: { type: 'string' },
+        texto: { type: 'string' },
+        origen: { type: 'string', enum: ['claude', 'alba', 'vidiq'] },
+      },
+    },
+    action: 'anotar_video',
+  },
+  {
+    name: 'borrar_apunte',
+    description: 'Borra un apunte de la página de un vídeo.',
+    inputSchema: { type: 'object', required: ['apunte_id'], properties: { apunte_id: { type: 'string' } } },
+    action: 'borrar_apunte',
+  },
+  {
     name: 'ver_radar',
     description: 'Lee el radar de tendencias de las últimas semanas (lo que funciona en su nicho y en canales de su tamaño).',
     inputSchema: { type: 'object', properties: {} },
@@ -185,7 +215,7 @@ const TOOLS = [
   },
   {
     name: 'guardar_radar',
-    description: 'Añade hallazgos al radar de tendencias. Cada uno: qué es, por qué funciona (con el dato) y cómo podría aportar Alba desde su nicho y su tono. Úsalo tras mirar vidIQ (outliers, tendencias, canales parecidos) o lo que te cuente ella.',
+    description: 'Añade hallazgos al radar de tendencias. Cada uno: qué es, SIEMPRE con un vídeo o canal de ejemplo (enlace), su fecha, por qué funciona (con el dato) y cómo podría aportar Alba desde su nicho y su tono. Prioriza canales pequeños (menos de 10.000 suscriptores) y vídeos recientes. Úsalo tras mirar vidIQ (outliers, tendencias, canales parecidos) o lo que te cuente ella.',
     inputSchema: {
       type: 'object',
       required: ['items'],
@@ -202,6 +232,9 @@ const TOOLS = [
               por_que: { type: 'string', description: 'Por qué está funcionando' },
               como_aportar: { type: 'string', description: 'Cómo lo haría Alba, en una o dos frases' },
               dato: { type: 'string', description: 'Ej.: "rindió 8 veces su media", "+40 % de búsquedas"' },
+              fecha: { type: 'string', description: 'Fecha de publicación del vídeo de ejemplo (AAAA-MM-DD). Siempre que haya vídeo.' },
+              canal: { type: 'string' },
+              suscriptores_canal: { type: 'integer' },
               origen: { type: 'string', enum: ['claude', 'vidiq', 'alba'] },
               semana: fecha,
             },

@@ -8,7 +8,8 @@ import { isoDow, nice, today } from '../lib/dates'
 import { SkipSheet } from '../components/SkipSheet'
 import { VideoSheet } from '../components/VideoSheet'
 import { VideoPill } from '../components/Bits'
-import type { Video } from '../lib/types'
+import { STATUS_EMOJI, STATUS_LABEL, videoColor, type Video } from '../lib/types'
+import { openVideo } from '../lib/nav'
 
 
 /** Hoy: solo lo de hoy, agrupado por vídeo */
@@ -83,7 +84,7 @@ export function Hoy({ go }: { go: (t: string) => void }) {
           <div key={video.id} className="stack" style={{ gap: 0, paddingTop: 6 }}>
             <span><VideoPill video={video} onClick={() => setOpenVideo(video)} /></span>
             {items.map(({ step }, i) => (
-              <div key={step.id} className="check-row">
+              <div key={step.id} className="check-row top">
                 <button className="box" onClick={() => toggleStep(step)} aria-label={`Marcar como hecho: ${step.name}`} />
                 <div className="stack" style={{ gap: 3, flex: 1, minWidth: 0 }}>
                   <p className="step-name">{step.name}</p>
@@ -95,7 +96,7 @@ export function Hoy({ go }: { go: (t: string) => void }) {
         ))}
 
         {doneHere.map((s) => (
-          <div key={s.id} className="check-row">
+          <div key={s.id} className="check-row top">
             <button className="box on" onClick={() => toggleStep(s)} aria-label={`Desmarcar: ${s.name}`}><Check size={15} weight="bold" /></button>
             <div className="stack" style={{ gap: 3, flex: 1, minWidth: 0 }}>
               <p className="step-name" style={{ textDecoration: 'line-through', color: '#8A8A8A' }}>{s.name}</p>
@@ -110,6 +111,8 @@ export function Hoy({ go }: { go: (t: string) => void }) {
           </p>
         )}
       </section>
+
+      <EnMarcha />
 
       <button className="btn ghost sm" style={{ alignSelf: 'center' }} onClick={() => go('calendario')}>Ver la semana en el calendario ›</button>
 
@@ -136,5 +139,36 @@ function Novedades({ go }: { go: (t: string) => void }) {
       </span>
       <span className="muted">›</span>
     </button>
+  )
+}
+
+/** Acceso directo a los vídeos en los que estás trabajando */
+function EnMarcha() {
+  const { videos, steps, plan } = useStore()
+  const t = today()
+  const todayIds = (plan.byDay.get(t) ?? []).map((x) => x.video.id)
+  const list = videos.filter((v) => v.status === 'edicion' || todayIds.includes(v.id))
+    .sort((a, b) => (a.status === 'edicion' ? -1 : 0) - (b.status === 'edicion' ? -1 : 0) || (a.publish_date ?? '9').localeCompare(b.publish_date ?? '9'))
+    .slice(0, 3)
+  if (!list.length) return null
+  return (
+    <section className="card" style={{ gap: 6 }}>
+      <h2 className="h2">En lo que estás</h2>
+      {list.map((v) => {
+        const mine = steps.filter((s) => s.video_id === v.id).sort((a, b) => a.idx - b.idx)
+        const next = mine.find((s) => !s.done_at)
+        const done = mine.length - mine.filter((s) => !s.done_at).length
+        return (
+          <button key={v.id} className="check-row" onClick={() => openVideo(v.id)} style={{ cursor: 'pointer', gap: 12, padding: '10px 0' }}>
+            <span style={{ width: 10, height: 10, borderRadius: 99, background: videoColor(v.id), flexShrink: 0 }} />
+            <span className="stack" style={{ gap: 2, flex: 1, minWidth: 0 }}>
+              <b style={{ fontSize: 15 }}>{v.title}</b>
+              <span className="muted small">{STATUS_EMOJI[v.status]} {STATUS_LABEL[v.status]} · {done}/{mine.length} pasos{next ? ` · ahora: ${next.name}` : ''}</span>
+            </span>
+            <span className="muted">›</span>
+          </button>
+        )
+      })}
+    </section>
   )
 }

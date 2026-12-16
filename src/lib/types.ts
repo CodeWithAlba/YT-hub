@@ -64,7 +64,7 @@ export const STATUS_LABEL: Record<Status, string> = {
   subido: 'Subido',
 }
 export const STATUS_HINT: Partial<Record<Status, string>> = {
-  edicion: 'En la tablet · máx. 1',
+  edicion: 'En la tablet (mejor uno a la vez)',
   editado: 'Falta miniatura, SEO…',
 }
 export const STATUS_EMOJI: Record<Status, string> = {

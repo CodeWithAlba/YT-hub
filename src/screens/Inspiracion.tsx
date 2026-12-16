@@ -15,7 +15,11 @@ export const CATEGORIES: { name: string; emoji: string; hint: string }[] = [
 ]
 const emojiOf = (c: string) => CATEGORIES.find((x) => x.name === c)?.emoji ?? '✨'
 
-interface Insp { id: string; category: string; title: string; url: string | null; note: string | null; source: Source }
+type Format = 'ambos' | 'video' | 'short'
+interface Insp { id: string; category: string; title: string; url: string | null; note: string | null; source: Source; format: Format; image_url: string | null }
+const FORMAT_LABEL: Record<Format, string> = { video: '🎞️ Para vídeos largos', short: '📱 Para Shorts', ambos: '✨ Para los dos' }
+/** En estas categorías, lo de vídeo largo y lo de Short va por separado */
+const SPLIT = ['Edición', 'Miniaturas y títulos', 'Ganchos y guion']
 
 const isTikTok = (i: Insp) => /tiktok/i.test(i.title) || /tiktok\.com/.test(i.url ?? '')
 /** Enlace del canal: el guardado o, si aún no hay, la búsqueda de la creadora */
@@ -29,14 +33,15 @@ export function Inspiracion() {
   const [items, setItems] = useState<Insp[] | null>(null)
   const [cat, setCat] = useState<string | null>(null)
   const [who, setWho] = useState<Source | 'todas'>('todas')
+  const [fmt, setFmt] = useState<Format | 'todo'>('todo')
   const [edit, setEdit] = useState<Insp | 'new' | null>(null)
   const load = async () => {
-    const { data } = await supabase.from('inspirations').select('id, category, title, url, note, source').order('created_at')
+    const { data } = await supabase.from('inspirations').select('id, category, title, url, note, source, format, image_url').order('created_at')
     setItems((data ?? []) as Insp[])
   }
   useEffect(() => { load() }, [])
 
-  const shown = (items ?? []).filter((i) => who === 'todas' || i.source === who)
+  const shown = (items ?? []).filter((i) => (who === 'todas' || i.source === who) && (fmt === 'todo' || i.format === 'ambos' || i.format === fmt))
   const cats = CATEGORIES.filter((c) => !cat || c.name === cat)
   return (
     <>
@@ -49,9 +54,16 @@ export function Inspiracion() {
           <button className="chip sm" aria-pressed={!cat} onClick={() => setCat(null)}>Todo</button>
           {CATEGORIES.map((c) => <button key={c.name} className="chip sm" aria-pressed={cat === c.name} onClick={() => setCat(c.name)}>{c.emoji} {c.name}</button>)}
         </div>
-        <div className="seg sm" style={{ ["--n" as string]: 4 }}>
-          <button aria-pressed={who === 'todas'} onClick={() => setWho('todas')}>Todas</button>
-          {(['alba', 'claude', 'vidiq'] as Source[]).map((s) => <button key={s} aria-pressed={who === s} onClick={() => setWho(s)}>{SOURCE_EMOJI[s]} {SOURCE_LABEL[s].replace('De ', '')}</button>)}
+        <div className="row" style={{ gap: 8 }}>
+          <div className="seg sm" style={{ flex: 1 }}>
+            <button aria-pressed={fmt === 'todo'} onClick={() => setFmt('todo')}>Todo</button>
+            <button aria-pressed={fmt === 'video'} onClick={() => setFmt('video')}>🎞️ Vídeo</button>
+            <button aria-pressed={fmt === 'short'} onClick={() => setFmt('short')}>📱 Short</button>
+          </div>
+          <select className="mini-select" value={who} onChange={(e) => setWho(e.target.value as Source | 'todas')} aria-label="De quién">
+            <option value="todas">Todas</option>
+            {(['alba', 'claude', 'vidiq'] as Source[]).map((s) => <option key={s} value={s}>{SOURCE_EMOJI[s]} {SOURCE_LABEL[s].replace('De ', '')}</option>)}
+          </select>
         </div>
       </div>
       {items && cats.map((c) => {
@@ -64,18 +76,13 @@ export function Inspiracion() {
               <span className="muted small">{c.hint}</span>
             </div>
             {!list.length && <p className="muted small" style={{ margin: 0 }}>Aún nada. Mándale el enlace a Claude o añádelo con el +.</p>}
-            {list.map((i) => {
-              const href = linkOf(i)
+            {(SPLIT.includes(c.name) ? (['video', 'short', 'ambos'] as Format[]) : [null]).map((f) => {
+              const sub = f ? list.filter((i) => i.format === f) : list
+              if (!sub.length) return null
               return (
-                <div key={i.id} className="check-row" style={{ alignItems: 'flex-start', cursor: 'pointer', padding: '10px 0' }} onClick={() => setEdit(i)}>
-                  <div className="stack" style={{ gap: 4, flex: 1, minWidth: 0 }}>
-                    <span className="row" style={{ gap: 6, flexWrap: 'wrap' }}>
-                      <b style={{ fontSize: 15 }}>{i.title}</b>
-                      {i.source !== 'alba' && <span className={`pill xs src-${i.source}`}>{SOURCE_EMOJI[i.source]} {SOURCE_LABEL[i.source]}</span>}
-                    </span>
-                    {i.note && <span className="muted small" style={{ lineHeight: 1.45 }}>{i.note}</span>}
-                  </div>
-                  {href && <a className="icon-btn" href={href} target="_blank" rel="noreferrer" onClick={(e) => e.stopPropagation()} aria-label={i.url ? 'Abrir enlace' : 'Buscar su canal'} title={i.url ? 'Abrir' : 'Buscar su canal'}><ArrowSquareOut size={16} /></a>}
+                <div key={f ?? 'all'} className="stack" style={{ gap: 0 }}>
+                  {f && <span className="eyebrow" style={{ margin: '8px 0 2px' }}>{FORMAT_LABEL[f]}</span>}
+                  {sub.map((i) => <InspRow key={i.id} i={i} onOpen={() => setEdit(i)} />)}
                 </div>
               )
             })}
@@ -89,15 +96,45 @@ export function Inspiracion() {
   )
 }
 
+function InspRow({ i, onOpen }: { i: Insp; onOpen: () => void }) {
+  const href = linkOf(i)
+  return (
+    <div className="check-row top" style={{ cursor: 'pointer', padding: '10px 0', gap: 12 }} onClick={onOpen}>
+      {i.image_url && <img src={i.image_url} alt="" className="insp-thumb" />}
+      <div className="stack" style={{ gap: 4, flex: 1, minWidth: 0 }}>
+        <span className="row" style={{ gap: 6, flexWrap: 'wrap' }}>
+          <b style={{ fontSize: 15 }}>{i.title}</b>
+          {i.source !== 'alba' && <span className={`pill xs src-${i.source}`}>{SOURCE_EMOJI[i.source]} {SOURCE_LABEL[i.source]}</span>}
+        </span>
+        {i.note && <span className="muted small" style={{ lineHeight: 1.45 }}>{i.note}</span>}
+      </div>
+      {href && <a className="icon-btn" href={href} target="_blank" rel="noreferrer" onClick={(e) => e.stopPropagation()} aria-label={i.url ? 'Abrir enlace' : 'Buscar su canal'} title={i.url ? 'Abrir' : 'Buscar su canal'}><ArrowSquareOut size={16} /></a>}
+    </div>
+  )
+}
+
 function InspForm({ item, defaultCat, onClose, onSaved }: { item: Insp | null; defaultCat: string; onClose: () => void; onSaved: () => void }) {
   const [category, setCategory] = useState(item?.category ?? defaultCat)
   const [title, setTitle] = useState(item?.title ?? '')
   const [url, setUrl] = useState(item?.url ?? '')
   const [note, setNote] = useState(item?.note ?? '')
+  const [format, setFormat] = useState<Format>(item?.format ?? 'ambos')
+  const [image, setImage] = useState<string | null>(item?.image_url ?? null)
+  const [uploading, setUploading] = useState(false)
   const [busy, setBusy] = useState(false)
+  const upload = async (file: File) => {
+    setUploading(true)
+    const { data: u } = await supabase.auth.getUser()
+    const ext = (file.name.split('.').pop() || 'jpg').toLowerCase()
+    const path = `${u.user?.id}/${Date.now()}.${ext}`
+    const { error } = await supabase.storage.from('inspiracion').upload(path, file, { contentType: file.type, upsert: false })
+    if (!error) setImage(supabase.storage.from('inspiracion').getPublicUrl(path).data.publicUrl)
+    else alert('No se ha podido subir la imagen: ' + error.message)
+    setUploading(false)
+  }
   const save = async (e: React.FormEvent) => {
     e.preventDefault(); setBusy(true)
-    const row = { category, title: title.trim(), url: url.trim() || null, note: note.trim() || null }
+    const row = { category, title: title.trim(), url: url.trim() || null, note: note.trim() || null, format, image_url: image }
     if (item) await supabase.from('inspirations').update(row).eq('id', item.id)
     else await supabase.from('inspirations').insert(row)
     setBusy(false); onSaved(); onClose()
@@ -115,9 +152,23 @@ function InspForm({ item, defaultCat, onClose, onSaved }: { item: Insp | null; d
         </label>
         <label className="field">Qué es<input required value={title} onChange={(e) => setTitle(e.target.value)} placeholder="Transición con la puerta · Clarisse" /></label>
         <label className="field">Enlace<input type="url" value={url} onChange={(e) => setUrl(e.target.value)} placeholder="https://youtube.com/…" /></label>
+        <label className="field">¿Para qué?
+          <select value={format} onChange={(e) => setFormat(e.target.value as Format)}>
+            <option value="ambos">✨ Para los dos</option><option value="video">🎞️ Vídeos largos</option><option value="short">📱 Shorts</option>
+          </select>
+        </label>
+        <div className="field">Imagen (captura, miniatura…)
+          {image && <img src={image} alt="" style={{ width: '100%', borderRadius: 14, maxHeight: 280, objectFit: 'cover' }} />}
+          <div className="row" style={{ gap: 8 }}>
+            <label className="btn secondary sm" style={{ cursor: 'pointer' }}>{uploading ? 'Subiendo…' : image ? 'Cambiar imagen' : 'Añadir imagen'}
+              <input type="file" accept="image/*" hidden onChange={(e) => { const f = e.target.files?.[0]; if (f) upload(f) }} />
+            </label>
+            {image && <button type="button" className="btn ghost sm" onClick={() => setImage(null)}>Quitar</button>}
+          </div>
+        </div>
         <label className="field">Qué me gusta<textarea value={note} onChange={(e) => setNote(e.target.value)} placeholder="Qué quiero copiar de aquí…" /></label>
         {item?.url && <a className="btn secondary" href={item.url} target="_blank" rel="noreferrer"><ArrowSquareOut size={18} /> Abrir enlace</a>}
-        <button className="btn" disabled={busy || !title.trim()}>Guardar</button>
+        <button className="btn" disabled={busy || uploading || !title.trim()}>Guardar</button>
         {item && <button type="button" className="btn ghost" onClick={remove}>Borrar</button>}
       </form>
     </Sheet>
