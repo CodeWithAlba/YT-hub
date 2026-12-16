@@ -12,6 +12,8 @@ const seconds = (iso: string | null) => {
   const m = iso?.match(/PT(?:(\d+)H)?(?:(\d+)M)?(?:(\d+)S)?/)
   return m ? (+(m[1] ?? 0)) * 3600 + (+(m[2] ?? 0)) * 60 + (+(m[3] ?? 0)) : 0
 }
+/** YouTube cuenta los Shorts como vídeos: un Short dura como mucho 3 minutos */
+const isShort = (v: { duration: string | null }) => seconds(v.duration) <= 180
 
 /** Estadísticas: públicas cada mañana (YouTube) + resumen privado de Claude (vidIQ) */
 export function StatsCard() {
@@ -56,10 +58,11 @@ export function StatsCard() {
           <p className="muted small" style={{ margin: 0 }}>Se actualizan solas cada mañana en cuanto esté puesta la clave de YouTube.</p>
         ) : (
           <>
-            <div className="row" style={{ gap: 10 }}>
+            <div className="row wrap" style={{ gap: 8 }}>
               <Stat label="Suscriptores" value={fmt(now.subscribers)} delta={subsDelta} />
               <Stat label="Visitas totales" value={fmt(now.views)} delta={viewsDelta} />
-              <Stat label="Vídeos" value={fmt(now.video_count)} />
+              <Stat label="Vídeos" value={fmt(vids.length ? vids.filter((v) => !isShort(v)).length : now.video_count)} />
+              {vids.length > 0 && <Stat label="Shorts" value={fmt(vids.filter(isShort).length)} />}
             </div>
             <div className="stack" style={{ gap: 6 }}>
               <div className="between small"><span style={{ fontWeight: 600 }}>Camino a {fmt(GOAL)}</span><span className="muted">{Math.round((now.subscribers / GOAL) * 100)} %</span></div>
@@ -74,7 +77,7 @@ export function StatsCard() {
                     <a key={v.yt_id} href={`https://youtu.be/${v.yt_id}`} target="_blank" rel="noreferrer" className="check-row" style={{ textDecoration: 'none', color: 'inherit', gap: 12, padding: '10px 0' }}>
                       {v.thumbnail && <img src={v.thumbnail} alt="" width={72} height={40} style={{ borderRadius: 8, objectFit: 'cover', flexShrink: 0 }} />}
                       <span className="stack" style={{ gap: 2, flex: 1, minWidth: 0 }}>
-                        <span style={{ fontSize: 14, fontWeight: 600, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{seconds(v.duration) <= 60 ? '📱 ' : ''}{v.title}</span>
+                        <span style={{ fontSize: 14, fontWeight: 600, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{isShort(v) ? '📱 ' : ''}{v.title}</span>
                         <span className="muted small">{fmt(v.views)} visitas{p !== undefined && v.views > p ? ` (+${fmt(v.views - p)} esta semana)` : ''} · {fmt(v.likes)} ♥ · {fmt(v.comments)} 💬</span>
                       </span>
                     </a>
@@ -100,7 +103,7 @@ export function StatsCard() {
 
 function Stat({ label, value, delta }: { label: string; value: string; delta?: number | null }) {
   return (
-    <div className="stack" style={{ gap: 2, flex: 1, minWidth: 0, background: 'var(--soft)', borderRadius: 16, padding: '12px 12px' }}>
+    <div className="stack" style={{ gap: 2, flex: "1 1 40%", minWidth: 0, background: 'var(--soft)', borderRadius: 16, padding: '12px 12px' }}>
       <span className="muted small">{label}</span>
       <b style={{ fontSize: 22, letterSpacing: '-.03em' }}>{value}</b>
       {delta != null && <span className="small" style={{ color: delta > 0 ? 'var(--ok)' : 'var(--muted)', fontWeight: 600 }}>{delta > 0 ? '+' : ''}{fmt(delta)} en 7 días</span>}
