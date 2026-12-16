@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { Brain, Plus, CalendarBlank, ChartLineUp, Gear, Kanban, Lightbulb, List, Binoculars, Sparkle, SidebarSimple, Sun, X, YoutubeLogo } from '@phosphor-icons/react'
+import { BookOpenText, Brain, Plus, CalendarBlank, ChartLineUp, Gear, Kanban, Lightbulb, List, Binoculars, Sparkle, SidebarSimple, Sun, X, YoutubeLogo } from '@phosphor-icons/react'
 import { StoreProvider, useStore } from './lib/store'
 import { Login } from './screens/Login'
 import { Hoy } from './screens/Hoy'
@@ -11,13 +11,14 @@ import { Canal } from './screens/Canal'
 import { Inspiracion, InspPage } from './screens/Inspiracion'
 import { Estadisticas } from './screens/Estadisticas'
 import { Radar, RadarPage } from './screens/Radar'
+import { Diario } from './screens/Diario'
 import { UndoToast } from './components/Bits'
 import { VideoPage } from './screens/VideoPage'
 import { IdeaPage } from './screens/IdeaPage'
 import { navigate } from './lib/nav'
 import { CLAUDE_URL } from './lib/claude'
 
-const TABS = ['hoy', 'calendario', 'tablero', 'ideas', 'inspiracion', 'canal', 'estadisticas', 'radar', 'ajustes', 'video', 'idea', 'insp', 'hallazgo'] as const
+const TABS = ['hoy', 'calendario', 'tablero', 'ideas', 'inspiracion', 'canal', 'estadisticas', 'radar', 'ajustes', 'video', 'idea', 'insp', 'hallazgo', 'diario'] as const
 type Tab = (typeof TABS)[number]
 
 const NAV: { group: string; items: { id: Tab; label: string; icon: React.ReactNode }[] }[] = [
@@ -30,6 +31,7 @@ const NAV: { group: string; items: { id: Tab; label: string; icon: React.ReactNo
     { id: 'ideas', label: 'Ideas', icon: <Lightbulb size={22} /> },
     { id: 'inspiracion', label: 'Inspiración', icon: <Sparkle size={22} /> },
     { id: 'radar', label: 'Radar', icon: <Binoculars size={22} /> },
+    { id: 'diario', label: 'Diario', icon: <BookOpenText size={22} /> },
   ] },
   { group: 'Tu canal', items: [
     { id: 'estadisticas', label: 'Estadísticas', icon: <ChartLineUp size={22} /> },
@@ -128,6 +130,7 @@ function Shell() {
         {tab === 'canal' && <Canal />}
         {tab === 'estadisticas' && <Estadisticas />}
         {tab === 'radar' && <Radar />}
+        {tab === 'diario' && <Diario />}
         {tab === 'ajustes' && <Ajustes go={go} />}
         {tab === 'video' && arg && <VideoPage key={arg} id={arg} go={go} />}
         {tab === 'idea' && arg && <IdeaPage key={arg} id={arg} go={go} />}

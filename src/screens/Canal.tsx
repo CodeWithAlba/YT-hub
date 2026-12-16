@@ -40,6 +40,8 @@ export function Canal() {
   const [sections, setSections] = useState<Section[] | null>(null)
   const [edit, setEdit] = useState<Section | 'new' | null>(null)
   const [open, setOpen] = useState<string | null>(null)
+  const [stories, setStories] = useState<{ day: string; body: string }[]>([])
+  useEffect(() => { supabase.from('stories').select('day, body').order('day', { ascending: false }).limit(5).then(({ data }) => setStories((data ?? []) as { day: string; body: string }[])) }, [])
 
   const load = async () => {
     const { data } = await supabase.from('canal_sections').select('id, sort, emoji, title, body, layout').order('sort')
@@ -51,6 +53,8 @@ export function Canal() {
   const nodes = BRANCHES.map((b) => {
     const s = sections?.find((x) => !used.has(x.id) && b.match.test(x.title))
     if (s) used.add(s.id)
+    // Historias: salen del Diario
+    if (b.key === 'historias' && !s && stories.length) return { ...b, section: { id: 'diario', sort: 0, emoji: b.emoji, title: b.label, body: stories.map((x) => `- ${x.body}`).join('\n') + '\n* Las últimas del Diario.', layout: 'lista' as Layout } }
     return { ...b, section: s ?? null }
   })
   // Secciones que no encajan en ninguna rama: también salen
@@ -99,7 +103,8 @@ export function Canal() {
         <section className="card" style={{ gap: 10 }}>
           <div className="between">
             <h2 className="h2">{sel.emoji} {sel.label}</h2>
-            {sel.section && <button className="icon-btn" onClick={() => setEdit(sel.section!)} aria-label={`Editar ${sel.label}`}><PencilSimple size={16} /></button>}
+            {sel.key === 'historias' && <a className="btn secondary sm" style={{ textDecoration: 'none' }} href="#diario">Abrir diario</a>}
+            {sel.section && sel.section.id !== 'diario' && <button className="icon-btn" onClick={() => setEdit(sel.section!)} aria-label={`Editar ${sel.label}`}><PencilSimple size={16} /></button>}
           </div>
           {sel.section?.body.trim() ? <Body text={sel.section.body} layout={sel.section.layout} /> : (
             <div className="stack" style={{ gap: 10 }}>

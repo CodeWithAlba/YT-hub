@@ -8,9 +8,9 @@ import { FLOW_LABEL, SOURCE_EMOJI, STATUS_EMOJI, STATUS_LABEL, STATUS_ORDER, isA
 import { Md, toggleLine } from '../components/Md'
 import { Sheet } from '../components/Sheet'
 
-type Kind = 'plan' | 'decision' | 'guion' | 'pendiente' | 'nota' | 'enlace'
+type Kind = 'ganchos' | 'guion' | 'plan' | 'decision' | 'pendiente' | 'nota' | 'enlace'
 interface Entry { id: string; video_id: string; kind: Kind; title: string | null; body: string; sort: number; source: Source; created_at: string }
-const KIND: Record<Kind, string> = { plan: '🗺️ Plan', decision: '✅ Decisión', guion: '🎙️ Guion', pendiente: '📌 Pendiente', nota: '📝 Nota', enlace: '🔗 Enlace' }
+const KIND: Record<Kind, string> = { ganchos: '🪝 Ganchos', plan: '🗺️ Plan', decision: '✅ Decisión', guion: '🎙️ Guion', pendiente: '📌 Pendiente', nota: '📝 Nota', enlace: '🔗 Enlace' }
 const KINDS = Object.keys(KIND) as Kind[]
 
 /** Página de un vídeo: pasos, fecha, estado y todos sus apuntes (planes, decisiones, guion…) */
@@ -36,7 +36,7 @@ export function VideoPage({ id, go }: { id: string; go: (t: string) => void }) {
   const ready = plan.readyOn.get(video.id)
   const risky = plan.risky.some((v) => v.id === video.id)
   const color = videoColor(video.id)
-  const shown = (entries ?? []).filter((e) => filter === 'todo' || e.kind === filter)
+  const shown = (entries ?? []).filter((e) => filter === 'todo' || e.kind === filter).sort((a, b) => (a.kind === 'ganchos' ? -1 : 0) - (b.kind === 'ganchos' ? -1 : 0))
   const toggleCheck = async (e: Entry, line: number) => {
     const body = toggleLine(e.body, line)
     setEntries((xs) => (xs ?? []).map((x) => (x.id === e.id ? { ...x, body } : x)))
@@ -110,6 +110,13 @@ export function VideoPage({ id, go }: { id: string; go: (t: string) => void }) {
               <button key={k} className="chip sm" aria-pressed={filter === k} onClick={() => setFilter(k)}>{KIND[k]}</button>
             ))}
           </div>
+          {entries && !entries.some((e) => e.kind === 'ganchos') && (
+            <button className="card idea-cta" onClick={() => setEdit({ id: '', video_id: video.id, kind: 'ganchos', title: 'Ganchos', body: '[ ] \n[ ] \n[ ] ', sort: -1, source: 'alba', created_at: '' })}>
+              <span className="idea-icon" style={{ background: '#fff', color: 'var(--ink)', boxShadow: 'inset 0 0 0 1px var(--line)' }}>🪝</span>
+              <span className="stack" style={{ gap: 2, flex: 1 }}><b>Ganchos</b><span className="muted small">3-5 maneras de empezar el vídeo. Marca la que elijas. Claude te los propone cuando lo habléis.</span></span>
+              <Plus size={16} />
+            </button>
+          )}
           {entries && !entries.length && <p className="note">Aquí irán los planes, decisiones y el guion de este vídeo. Cuando lo hables con Claude, lo apunta aquí.</p>}
           {shown.map((e) => <EntryCard key={e.id} e={e} onEdit={() => setEdit(e)} onToggle={(line) => toggleCheck(e, line)} />)}
         </div>
@@ -118,7 +125,7 @@ export function VideoPage({ id, go }: { id: string; go: (t: string) => void }) {
       <button className="btn ghost" style={{ alignSelf: 'center' }} onClick={() => { if (confirm('¿Borrar este vídeo, sus pasos y sus apuntes?')) { deleteVideo(video.id); go('tablero') } }}>
         <Trash size={18} /> Borrar vídeo
       </button>
-      {edit && <EntryForm entry={edit === 'new' ? null : edit} videoId={video.id} next={(entries?.length ?? 0)} onClose={() => setEdit(null)} onSaved={load} />}
+      {edit && <EntryForm entry={edit === 'new' ? null : edit} preset={edit !== 'new' && !edit.id ? edit : null} videoId={video.id} next={(entries?.length ?? 0)} onClose={() => setEdit(null)} onSaved={load} />}
     </>
   )
 }
@@ -146,10 +153,12 @@ function EntryCard({ e, onEdit, onToggle }: { e: Entry; onEdit: () => void; onTo
   )
 }
 
-function EntryForm({ entry, videoId, next, onClose, onSaved }: { entry: Entry | null; videoId: string; next: number; onClose: () => void; onSaved: () => void }) {
-  const [kind, setKind] = useState<Kind>(entry?.kind ?? 'nota')
-  const [title, setTitle] = useState(entry?.title ?? '')
-  const [body, setBody] = useState(entry?.body ?? '')
+function EntryForm({ entry: e0, preset, videoId, next, onClose, onSaved }: { entry: Entry | null; preset?: Entry | null; videoId: string; next: number; onClose: () => void; onSaved: () => void }) {
+  const entry = preset ? null : e0
+  const base = preset ?? e0
+  const [kind, setKind] = useState<Kind>(base?.kind ?? 'nota')
+  const [title, setTitle] = useState(base?.title ?? '')
+  const [body, setBody] = useState(base?.body ?? '')
   const [busy, setBusy] = useState(false)
   const save = async (ev: React.FormEvent) => {
     ev.preventDefault(); setBusy(true)

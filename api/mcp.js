@@ -193,7 +193,7 @@ const TOOLS = [
       properties: {
         video_id: { type: 'string' },
         apunte_id: { type: 'string', description: 'Solo para editar un apunte existente' },
-        tipo: { type: 'string', enum: ['plan', 'decision', 'guion', 'pendiente', 'nota', 'enlace'] },
+        tipo: { type: 'string', enum: ['ganchos', 'guion', 'plan', 'decision', 'pendiente', 'nota', 'enlace'], description: 'ganchos: 3-5 maneras de empezar el vídeo, una por línea como casilla «[ ] »; ella marca la elegida' },
         titulo: { type: 'string' },
         texto: { type: 'string' },
         origen: { type: 'string', enum: ['claude', 'alba', 'vidiq'] },
@@ -206,6 +206,18 @@ const TOOLS = [
     description: 'Borra un apunte de la página de un vídeo.',
     inputSchema: { type: 'object', required: ['apunte_id'], properties: { apunte_id: { type: 'string' } } },
     action: 'borrar_apunte',
+  },
+  {
+    name: 'ver_historias',
+    description: 'Lee el diario de historias de Alba: cosas sueltas de su día a día. Úsalo para sacar ideas y ganchos que suenen a ella.',
+    inputSchema: { type: 'object', properties: {} },
+    action: 'historias',
+  },
+  {
+    name: 'guardar_historia',
+    description: 'Apunta en su diario algo que te cuente de su día y que tenga historia (un momento, algo que aprendió, un plan). Con sus palabras, corto.',
+    inputSchema: { type: 'object', required: ['texto'], properties: { texto: { type: 'string' }, dia: fecha, origen: { type: 'string', enum: ['alba', 'claude'] } } },
+    action: 'guardar_historia',
   },
   {
     name: 'ver_radar',

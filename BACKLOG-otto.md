@@ -25,16 +25,16 @@ Lo que Alba quiere sacar de las 10 pantallas. Contenido y estructura de YT Hub, 
 ## 4. Calendario
 - [x] Calendario de mes bonito como el suyo para ordenador/tablet (celdas grandes con las tarjetas de cada paso/publicación + panel lateral "este mes"). En móvil, el actual (lo usa más en Hoy).
 
-## 5. Guiones y hooks — POR HABLAR
+## 5. Guiones y hooks — HECHO (17 dic): Diario de historias + apunte «Ganchos» en cada vídeo
 - Le gusta: varios hooks para elegir, guion con su voz. Duda: "en mi día a día no pasan tantas cosas" y cómo encaja con apuntes de cada vídeo e ideas. Propuesta a discutir: dentro de cada vídeo, sección Guion con 3-5 hooks a elegir; y un "diario de historias" (lo que le pasa) que alimenta el cerebro y del que salen ideas.
 
 ## 6. Estilos de edición
 - [x] En Inspiración, "Estilos": ella pega vídeos de creadoras, Claude los analiza (vidIQ, 10 créditos/vídeo) y los despieza en pasos objetivos (como la Receta de Short). Cada estilo con para qué tipo de vídeo pega. Al convertir una idea en vídeo, Claude propone el estilo.
 
-## 7. Que edite por ella (solo Shorts) — POR DECIDIR (viabilidad)
+## 7. Que edite por ella (solo Shorts) — DECIDIDO: sí, pero más adelante (servidor con ffmpeg: corta cada ~2 s, subtítulos, música baja, vertical; primer borrador para retocar)
 - Vídeos largos los edita ella. Para Shorts sí le quitaría trabajo. Ver opciones en la conversación.
 
-## 8. Ordenar el b-roll — POR DECIDIR (viabilidad)
+## 8. Ordenar el b-roll — DECIDIDO: no por ahora
 - Le encanta: biblioteca de clips por temas para encontrarlos cuando haga falta. Los clips están en su galería / iCloud.
 
 ## 9 y 10. Carruseles y trial reels de Instagram
