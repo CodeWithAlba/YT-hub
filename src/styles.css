@@ -118,7 +118,7 @@ button:focus:not(:focus-visible) { outline: none; }
 /* ── Controles ── */
 .chip { display: inline-flex; padding: 9px 14px; border-radius: 999px; border: 1px solid var(--line); background: #fff; font-size: 14px; font-weight: 600; cursor: pointer; }
 .chip[aria-pressed="true"] { background: var(--ink); color: #fff; border-color: var(--ink); }
-.seg { display: grid; grid-template-columns: repeat(var(--n, 2), minmax(0, 1fr)); gap: 2px; padding: 3px; border-radius: 14px; background: var(--seg); }
+.seg { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 2px; padding: 3px; border-radius: 14px; background: var(--seg); }
 .seg button { min-height: 36px; border: none; border-radius: 11px; background: transparent; color: #555; font-size: 14px; font-weight: 600; cursor: pointer; padding: 0 8px; }
 .seg button[aria-pressed="true"] { background: #fff; color: var(--ink); font-weight: 700; box-shadow: 0 1px 3px rgba(17,17,17,.10); }
 .field { display: flex; flex-direction: column; gap: 6px; font-size: 13px; font-weight: 600; color: #555; }
@@ -203,7 +203,7 @@ button:focus:not(:focus-visible) { outline: none; }
 .scroller { display: flex; gap: 6px; overflow-x: auto; margin: 0 -20px; padding: 0 20px 2px; scrollbar-width: none; }
 .scroller::-webkit-scrollbar { display: none; }
 .chip.sm { padding: 6px 12px; font-size: 13px; white-space: nowrap; flex-shrink: 0; }
-.seg.sm button { min-height: 32px; font-size: 13px; }
+.seg.sm button { min-height: 32px; font-size: 13px; white-space: nowrap; padding: 0 6px; }
 .pill.xs { padding: 2px 8px; font-size: 11.5px; }
 @media (min-width: 900px) { .scroller { margin: 0; padding: 0; flex-wrap: wrap; } }
 .hero-stats { gap: 14px; }
@@ -254,5 +254,5 @@ button:focus:not(:focus-visible) { outline: none; }
 .check-row.top .box { margin-top: -11px; margin-bottom: -11px; }
 .check-row.top .step-name, .check-row.top .stack > span:first-child { line-height: 22px; }
 .insp-thumb { width: 64px; height: 64px; border-radius: 12px; object-fit: cover; flex-shrink: 0; background: var(--soft); }
-.mini-select { width: auto; min-height: 32px; padding: 0 28px 0 10px; font-size: 13px; border-radius: 99px; }
+.mini-select { width: auto; flex-shrink: 0; min-height: 32px; padding: 0 28px 0 10px; font-size: 13px; border-radius: 99px; }
 .card.news-card { flex-direction: row; }

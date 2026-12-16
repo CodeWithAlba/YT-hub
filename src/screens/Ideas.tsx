@@ -4,7 +4,7 @@ import { useStore } from '../lib/store'
 import { short } from '../lib/dates'
 import { Sheet } from '../components/Sheet'
 import { VideoForm } from '../components/VideoForm'
-import { IdeaSheet } from '../components/IdeaSheet'
+import { navigate } from '../lib/nav'
 import { Linkify } from '../components/Bits'
 import { SOURCE_EMOJI, SOURCE_LABEL, type Idea, type Source } from '../lib/types'
 
@@ -16,7 +16,6 @@ export function Ideas() {
   const { ideas, deleteIdea } = useStore()
   const [adding, setAdding] = useState(false)
   const [toVideo, setToVideo] = useState<Idea | null>(null)
-  const [openIdea, setOpenIdea] = useState<Idea | null>(null)
   const [who, setWho] = useState<Source | 'todas'>('todas')
   const shown = who === 'todas' ? ideas : ideas.filter((i) => i.source === who)
   const free = shown.filter((i) => !i.video_id)
@@ -24,7 +23,7 @@ export function Ideas() {
   const count = (s: Source) => ideas.filter((i) => i.source === s).length
 
   const card = (i: Idea) => (
-    <article key={i.id} className="card" style={{ gap: 10, cursor: 'pointer' }} onClick={() => setOpenIdea(i)}>
+    <article key={i.id} className="card" style={{ gap: 10, cursor: 'pointer' }} onClick={() => navigate(`idea/${i.id}`)}>
       <div className="between" style={{ alignItems: 'flex-start' }}>
         <b style={{ fontSize: 16 }}>{i.idea}</b>
         <button className="btn ghost sm" onClick={(e) => { e.stopPropagation(); if (confirm('¿Borrar esta idea?')) deleteIdea(i.id) }} aria-label="Borrar idea"><Trash size={16} /></button>
@@ -62,7 +61,6 @@ export function Ideas() {
       {used.map(card)}
       <button className="fab" onClick={() => setAdding(true)} aria-label="Nueva idea"><Plus size={26} weight="bold" /></button>
       {adding && <IdeaForm onClose={() => setAdding(false)} />}
-      {openIdea && <IdeaSheet idea={openIdea} onClose={() => setOpenIdea(null)} onToVideo={setToVideo} />}
       {toVideo && <VideoForm idea={toVideo} onClose={() => setToVideo(null)} />}
     </>
   )

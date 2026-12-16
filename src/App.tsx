@@ -13,9 +13,10 @@ import { Estadisticas } from './screens/Estadisticas'
 import { Radar } from './screens/Radar'
 import { UndoToast } from './components/Bits'
 import { VideoPage } from './screens/VideoPage'
+import { IdeaPage } from './screens/IdeaPage'
 import { navigate } from './lib/nav'
 
-const TABS = ['hoy', 'calendario', 'tablero', 'ideas', 'inspiracion', 'canal', 'estadisticas', 'radar', 'ajustes', 'video'] as const
+const TABS = ['hoy', 'calendario', 'tablero', 'ideas', 'inspiracion', 'canal', 'estadisticas', 'radar', 'ajustes', 'video', 'idea'] as const
 type Tab = (typeof TABS)[number]
 
 const NAV: { group: string; items: { id: Tab; label: string; icon: React.ReactNode }[] }[] = [
@@ -84,7 +85,7 @@ function Shell() {
   const toggleMini = () => setMini((m) => { try { localStorage.setItem(MINI_KEY, m ? '0' : '1') } catch { /* nada */ } return !m })
   const nav = (t: Tab) => { setOpen(false); go(t) }
   const link = (t: { id: Tab; label: string; icon: React.ReactNode }) => (
-    <button key={t.id} className="side-link" aria-current={tab === t.id || (tab === 'video' && t.id === 'tablero') ? 'page' : undefined} onClick={() => nav(t.id)} title={mini ? t.label : undefined}>
+    <button key={t.id} className="side-link" aria-current={tab === t.id || (tab === 'video' && t.id === 'tablero') || (tab === 'idea' && t.id === 'ideas') ? 'page' : undefined} onClick={() => nav(t.id)} title={mini ? t.label : undefined}>
       {t.icon}<span className="side-label">{t.label}</span>
     </button>
   )
@@ -112,7 +113,7 @@ function Shell() {
         </nav>
         {link({ id: 'ajustes', label: 'Ajustes', icon: <Gear size={22} /> })}
       </aside>
-      <main className={`main${tab === 'tablero' ? ' wide' : tab === 'video' ? ' video' : ''}`}>
+      <main className={`main${tab === 'tablero' ? ' wide' : tab === 'video' || tab === 'idea' ? ' video' : ''}`}>
         {error && <div className="error">Algo ha fallado: {error} <button className="btn secondary sm" onClick={reload}>Reintentar</button></div>}
         {tab === 'hoy' && <Hoy go={go} />}
         {tab === 'calendario' && <Calendario key={arg ?? 'hoy'} initialDay={arg} />}
@@ -124,6 +125,7 @@ function Shell() {
         {tab === 'radar' && <Radar />}
         {tab === 'ajustes' && <Ajustes go={go} />}
         {tab === 'video' && arg && <VideoPage key={arg} id={arg} go={go} />}
+        {tab === 'idea' && arg && <IdeaPage key={arg} id={arg} go={go} />}
       </main>
       <UndoToast />
     </div>
