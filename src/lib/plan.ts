@@ -1,3 +1,4 @@
+import { isActive } from './types'
 import { addDays, diffDays, isoDow, today as hoy } from './dates'
 import type { Size, Skip, Step, Video } from './types'
 
@@ -42,8 +43,8 @@ export function makePlan(videos: Video[], steps: Step[], skips: Skip[], today = 
   const readyOn = new Map<string, string | null>()
   const risky: Video[] = []
   const active = videos
-    .filter((v) => (v.status === 'en_curso' || v.status === 'tablet') && v.publish_date)
-    .sort((a, b) => (a.status === 'tablet' ? -1 : b.status === 'tablet' ? 1 : a.publish_date! < b.publish_date! ? -1 : a.publish_date! > b.publish_date! ? 1 : a.created_at < b.created_at ? -1 : 1))
+    .filter((v) => isActive(v.status) && v.publish_date)
+    .sort((a, b) => (a.status === 'edicion' ? -1 : b.status === 'edicion' ? 1 : a.publish_date! < b.publish_date! ? -1 : a.publish_date! > b.publish_date! ? 1 : a.created_at < b.created_at ? -1 : 1))
 
   type Pick = { i: number; extra: boolean }
   // Un vídeo detrás de otro: en la tablet solo cabe uno, así que el siguiente empieza cuando acaba el anterior

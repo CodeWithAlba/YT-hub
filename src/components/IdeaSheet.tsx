@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { Sheet } from './Sheet'
 import { useStore } from '../lib/store'
 import { short } from '../lib/dates'
-import type { Idea } from '../lib/types'
+import { SOURCE_EMOJI, SOURCE_LABEL, type Idea } from '../lib/types'
 
 const FORMATS = ['Vídeo largo', 'Short', 'Serie']
 const SEASONS = ['Cualquiera', 'Primavera', 'Verano', 'Otoño', 'Invierno']
@@ -19,7 +19,7 @@ export function IdeaSheet({ idea: initial, onClose, onToVideo }: { idea: Idea; o
 
   return (
     <Sheet onClose={onClose} label={idea.idea}>
-      <p className="eyebrow">💡 Idea del {short(idea.created_on)}</p>
+      <p className="eyebrow">{SOURCE_EMOJI[idea.source]} {SOURCE_LABEL[idea.source]} · {short(idea.created_on)}</p>
       <input className="h2" value={name} onChange={(e) => setName(e.target.value)} onBlur={() => name.trim() && name !== idea.idea && save({ idea: name.trim() })}
         style={{ border: 'none', background: 'none', padding: 0, width: '100%' }} aria-label="Idea" />
       <section className="card">

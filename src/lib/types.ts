@@ -1,6 +1,7 @@
 export type Kind = 'largo' | 'short'
 export type Flow = 'grabado' | 'nuevo' | 'short'
-export type Status = 'en_curso' | 'tablet' | 'programado' | 'subido'
+export type Status = 'idea' | 'planificacion' | 'grabacion' | 'grabado' | 'edicion' | 'editado' | 'listo' | 'subido'
+export type Source = 'alba' | 'claude' | 'vidiq'
 export type Size = 'ratito' | 'tarde'
 
 export interface Video {
@@ -42,18 +43,38 @@ export interface Idea {
   format: string | null
   season: string | null
   video_id: string | null
+  source: Source
 }
 
+export const SOURCE_LABEL: Record<Source, string> = { alba: 'Mía', claude: 'De Claude', vidiq: 'De vidIQ' }
+export const SOURCE_EMOJI: Record<Source, string> = { alba: '🙋‍♀️', claude: '✳️', vidiq: '📈' }
+
+export const STATUS_ORDER: Status[] = ['idea', 'planificacion', 'grabacion', 'grabado', 'edicion', 'editado', 'listo', 'subido']
+/** Estados en los que el vídeo aún tiene trabajo que planificar */
+export const ACTIVE: Status[] = ['planificacion', 'grabacion', 'grabado', 'edicion', 'editado']
+export const isActive = (s: Status) => ACTIVE.includes(s)
 export const STATUS_LABEL: Record<Status, string> = {
-  en_curso: 'En curso',
-  tablet: 'En la tablet',
-  programado: 'Programado',
+  idea: 'Idea',
+  planificacion: 'En planificación',
+  grabacion: 'En grabación',
+  grabado: 'Grabado',
+  edicion: 'En edición',
+  editado: 'Editado',
+  listo: 'Listo para subir',
   subido: 'Subido',
 }
+export const STATUS_HINT: Partial<Record<Status, string>> = {
+  edicion: 'En la tablet · máx. 1',
+  editado: 'Falta miniatura, SEO…',
+}
 export const STATUS_EMOJI: Record<Status, string> = {
-  en_curso: '🎬',
-  tablet: '✂️',
-  programado: '⏰',
+  idea: '💡',
+  planificacion: '📝',
+  grabacion: '🎥',
+  grabado: '🎞️',
+  edicion: '✂️',
+  editado: '🖼️',
+  listo: '⏰',
   subido: '✨',
 }
 export const FLOW_LABEL: Record<Flow, string> = {

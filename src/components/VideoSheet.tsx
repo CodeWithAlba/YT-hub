@@ -4,7 +4,7 @@ import { Sheet } from './Sheet'
 import { useStore } from '../lib/store'
 import { ENOUGH } from '../lib/flows'
 import { addDays, nice } from '../lib/dates'
-import { FLOW_LABEL, STATUS_EMOJI, STATUS_LABEL, type Status, type Video } from '../lib/types'
+import { FLOW_LABEL, STATUS_EMOJI, STATUS_LABEL, STATUS_ORDER, isActive, type Status, type Video } from '../lib/types'
 
 /** Ficha de un vídeo: checklist, fecha, estado y lo que he aprendido */
 export function VideoSheet({ video: initial, onClose }: { video: Video; onClose: () => void }) {
@@ -63,7 +63,7 @@ export function VideoSheet({ video: initial, onClose }: { video: Video; onClose:
             </div>
           ))}
         </div>
-        {ready && video.status !== 'programado' && video.status !== 'subido' && <p className="muted small" style={{ margin: 0 }}>Con el ritmo actual, listo el {nice(ready)}.</p>}
+        {ready && isActive(video.status) && <p className="muted small" style={{ margin: 0 }}>Con el ritmo actual, listo el {nice(ready)}.</p>}
       </section>
 
       <section className="card">
@@ -72,7 +72,7 @@ export function VideoSheet({ video: initial, onClose }: { video: Video; onClose:
         </label>
         <label className="field">Estado
           <select value={video.status} onChange={(e) => set({ status: e.target.value as Status })}>
-            {(['en_curso', 'tablet', 'programado', 'subido'] as Status[]).map((s) => (
+            {STATUS_ORDER.map((s) => (
               <option key={s} value={s}>{STATUS_EMOJI[s]} {STATUS_LABEL[s]}</option>
             ))}
           </select>

@@ -52,7 +52,7 @@ function Shell() {
           ))}
         </nav>
       </aside>
-      <main className="main">
+      <main className={`main${tab === 'tablero' ? ' wide' : ''}`}>
         {error && <div className="error">Algo ha fallado: {error} <button className="btn secondary sm" onClick={reload}>Reintentar</button></div>}
         {tab === 'hoy' && <Hoy go={go} />}
         {tab === 'calendario' && <Calendario key={arg ?? 'hoy'} initialDay={arg} />}

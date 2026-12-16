@@ -5,7 +5,7 @@ import { DAY_KIND } from '../lib/plan'
 import { addDays, iso, isoDow, nice, parse, today } from '../lib/dates'
 import { VideoSheet } from '../components/VideoSheet'
 import { VideoPill } from '../components/Bits'
-import { videoColor, type Video } from '../lib/types'
+import { isActive, videoColor, type Video } from '../lib/types'
 
 const MESES = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre']
 const DOW = ['L', 'M', 'X', 'J', 'V', 'S', 'D']
@@ -26,7 +26,7 @@ export function Calendario({ initialDay }: { initialDay?: string }) {
   const weeks = days[35] && parse(days[35]).getMonth() !== month.getMonth() ? days.slice(0, 35) : days
 
   const pubOn = (d: string) => videos.filter((v) => v.publish_date === d)
-  const deadlineOn = (d: string) => videos.filter((v) => v.publish_date && addDays(v.publish_date, -2) === d && (v.status === 'en_curso' || v.status === 'tablet'))
+  const deadlineOn = (d: string) => videos.filter((v) => v.publish_date && addDays(v.publish_date, -2) === d && isActive(v.status))
 
   const slots = plan.byDay.get(sel) ?? []
   const skip = skips.find((s) => s.day === sel)

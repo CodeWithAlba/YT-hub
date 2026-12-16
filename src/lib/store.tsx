@@ -4,7 +4,7 @@ import { supabase } from './supabase'
 import { FLOWS } from './flows'
 import { makePlan, type DayCap, type Plan } from './plan'
 import { today } from './dates'
-import { assignColors, type Flow, type Idea, type Skip, type Status, type Step, type Video } from './types'
+import { assignColors, isActive, type Flow, type Idea, type Skip, type Status, type Step, type Video } from './types'
 
 interface Store {
   session: Session | null
@@ -28,7 +28,7 @@ interface Store {
   toggleStep: (step: Step) => Promise<void>
   skipToday: (reason: string, note?: string) => Promise<void>
   undoSkip: (day: string) => Promise<void>
-  addIdea: (i: Omit<Idea, 'id' | 'created_on' | 'video_id'>) => Promise<void>
+  addIdea: (i: Omit<Idea, 'id' | 'created_on' | 'video_id' | 'source'>) => Promise<void>
   updateIdea: (id: string, patch: Partial<Idea>) => Promise<void>
   deleteIdea: (id: string) => Promise<void>
   linkIdea: (ideaId: string, videoId: string) => Promise<void>
@@ -42,7 +42,7 @@ export const useStore = () => {
 }
 
 const nice = (msg: string) =>
-  /videos_una_tablet/.test(msg) ? 'Ya tienes un vídeo en la tablet. Prográmalo (o sácalo) antes de meter otro.' : msg
+  /videos_una_tablet/.test(msg) ? 'Ya tienes un vídeo en edición (en la tablet). Pásalo a Editado antes de meter otro.' : msg
 
 export function StoreProvider({ children }: { children: ReactNode }) {
   const [session, setSession] = useState<Session | null>(null)
@@ -125,11 +125,11 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     const { error } = await supabase.from('steps').update({ done_at }).eq('id', step.id)
     if (error) { setError(error.message); return }
     setLastDone(done_at ? { ...step, done_at } : null)
-    // Último paso hecho → programado 🎉
+    // Último paso hecho → listo para subir 🎉
     const rest = steps.filter((s) => s.video_id === step.video_id && s.id !== step.id)
     const video = videos.find((v) => v.id === step.video_id)
-    if (video && done_at && rest.every((s) => s.done_at) && (video.status === 'en_curso' || video.status === 'tablet')) {
-      await updateVideo(video.id, { status: 'programado' })
+    if (video && done_at && rest.every((s) => s.done_at) && isActive(video.status)) {
+      await updateVideo(video.id, { status: 'listo' })
     }
   }
 

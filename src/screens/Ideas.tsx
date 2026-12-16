@@ -7,7 +7,7 @@ import { VideoForm } from '../components/VideoForm'
 import { IdeaSheet } from '../components/IdeaSheet'
 import { Linkify } from '../components/Bits'
 import { Inspiracion } from './Inspiracion'
-import type { Idea } from '../lib/types'
+import { SOURCE_EMOJI, SOURCE_LABEL, type Idea, type Source } from '../lib/types'
 
 const FORMATS = ['Vídeo largo', 'Short', 'Serie']
 const SEASONS = ['Cualquiera', 'Primavera', 'Verano', 'Otoño', 'Invierno']
@@ -19,8 +19,11 @@ export function Ideas() {
   const [toVideo, setToVideo] = useState<Idea | null>(null)
   const [openIdea, setOpenIdea] = useState<Idea | null>(null)
   const [view, setView] = useState<'ideas' | 'insp'>(() => (window.location.hash.includes('inspiracion') ? 'insp' : 'ideas'))
-  const free = ideas.filter((i) => !i.video_id)
-  const used = ideas.filter((i) => i.video_id)
+  const [who, setWho] = useState<Source | 'todas'>('todas')
+  const shown = who === 'todas' ? ideas : ideas.filter((i) => i.source === who)
+  const free = shown.filter((i) => !i.video_id)
+  const used = shown.filter((i) => i.video_id)
+  const count = (s: Source) => ideas.filter((i) => i.source === s).length
 
   const card = (i: Idea) => (
     <article key={i.id} className="card" style={{ gap: 10, cursor: 'pointer' }} onClick={() => setOpenIdea(i)}>
@@ -31,7 +34,8 @@ export function Ideas() {
       {i.description && <p style={{ margin: 0, fontSize: 15, color: 'var(--ink-2)', lineHeight: 1.45 }}>{i.description}</p>}
       {i.inspiration && <p className="muted small" style={{ margin: 0 }}>Inspiración: <Linkify text={i.inspiration} /></p>}
       <div className="row wrap">
-        <span className="pill">💡 {short(i.created_on)}</span>
+        <span className={`pill src-${i.source}`}>{SOURCE_EMOJI[i.source]} {SOURCE_LABEL[i.source]}</span>
+        <span className="pill">{short(i.created_on)}</span>
         {i.format && <span className="pill accent">{i.format}</span>}
         {i.season && i.season !== 'Cualquiera' && <span className="pill">{i.season}</span>}
         {i.video_id ? <span className="pill ok">Ya es vídeo ✓</span>
@@ -52,6 +56,14 @@ export function Ideas() {
       </div>
       {view === 'insp' ? <Inspiracion /> : <>
       {!ideas.length && <p className="note">Aquí acabarán las ideas que le mandes a Claude por audio. También puedes apuntar una tú.</p>}
+      {ideas.length > 0 && (
+        <div className="row wrap" style={{ gap: 6 }}>
+          <button className="chip" aria-pressed={who === 'todas'} onClick={() => setWho('todas')}>Todas · {ideas.length}</button>
+          {(['alba', 'claude', 'vidiq'] as Source[]).filter((s) => count(s) > 0).map((s) => (
+            <button key={s} className="chip" aria-pressed={who === s} onClick={() => setWho(s)}>{SOURCE_EMOJI[s]} {SOURCE_LABEL[s]} · {count(s)}</button>
+          ))}
+        </div>
+      )}
       {free.map(card)}
       {used.length > 0 && <h2 className="h2" style={{ marginTop: 8 }}>Ya convertidas</h2>}
       {used.map(card)}

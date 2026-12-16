@@ -5,7 +5,7 @@
 const SUPABASE_URL = 'https://ofliepzwibucidhsnacr.supabase.co'
 const SUPABASE_KEY = 'sb_publishable_bjahKhTPvMGfCSafPjMnFQ_rW9OJ8jG'
 
-const ESTADOS = ['en_curso', 'tablet', 'programado', 'subido']
+const ESTADOS = ['idea', 'planificacion', 'grabacion', 'grabado', 'edicion', 'editado', 'listo', 'subido']
 const fecha = { type: 'string', description: 'Fecha AAAA-MM-DD' }
 
 const TOOLS = [
@@ -17,7 +17,7 @@ const TOOLS = [
   },
   {
     name: 'crear_video',
-    description: 'Crea un vídeo o short con su checklist de pasos. tipo: grabado (ya grabado), nuevo (hay que planificar y grabar) o short. Estados: en_curso, tablet (máximo uno), programado, subido. Publica en domingo salvo que ella diga otra cosa.',
+    description: 'Crea un vídeo o short con su checklist de pasos. tipo: grabado (ya grabado), nuevo (hay que planificar y grabar) o short. Estados (columnas del tablero): idea, planificacion, grabacion, grabado, edicion (= en la tablet, máximo uno), editado (falta miniatura/SEO), listo (listo para subir), subido. Ahora publica en miércoles salvo que ella diga otra cosa.',
     inputSchema: {
       type: 'object',
       required: ['titulo', 'tipo'],
@@ -59,7 +59,7 @@ const TOOLS = [
   },
   {
     name: 'marcar_pasos',
-    description: 'Marca (o desmarca con hecho=false) uno o varios pasos de la checklist por su id. Si un vídeo queda con todo hecho pasa a programado.',
+    description: 'Marca (o desmarca con hecho=false) uno o varios pasos de la checklist por su id. Si un vídeo queda con todo hecho pasa a listo (listo para subir).',
     inputSchema: {
       type: 'object',
       required: ['ids'],
@@ -156,6 +156,7 @@ const TOOLS = [
         inspiracion: { type: 'string' },
         formato: { type: 'string', enum: ['Vídeo largo', 'Short', 'Serie'] },
         estacion: { type: 'string', enum: ['Cualquiera', 'Primavera', 'Verano', 'Otoño', 'Invierno'] },
+        origen: { type: 'string', enum: ['alba', 'claude', 'vidiq'], description: 'De quién es la idea: alba (la ha dicho ella), claude (la propones tú) o vidiq (sale de un análisis de vidIQ). Si no lo pasas: vidiq si la inspiración menciona vidIQ, si no claude.' },
       },
     },
     action: 'crear_idea',
@@ -170,6 +171,7 @@ const TOOLS = [
         id: { type: 'string' }, idea: { type: 'string' }, descripcion: { type: 'string' }, inspiracion: { type: 'string' },
         formato: { type: 'string', enum: ['Vídeo largo', 'Short', 'Serie'] },
         estacion: { type: 'string', enum: ['Cualquiera', 'Primavera', 'Verano', 'Otoño', 'Invierno'] },
+        origen: { type: 'string', enum: ['alba', 'claude', 'vidiq'] },
       },
     },
     action: 'actualizar_idea',
