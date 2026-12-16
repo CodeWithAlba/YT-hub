@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { CalendarBlank, ChartLineUp, Gear, Kanban, Lightbulb, List, Binoculars, Sparkle, SidebarSimple, Sun, X, YoutubeLogo } from '@phosphor-icons/react'
+import { Brain, Plus, CalendarBlank, ChartLineUp, Gear, Kanban, Lightbulb, List, Binoculars, Sparkle, SidebarSimple, Sun, X, YoutubeLogo } from '@phosphor-icons/react'
 import { StoreProvider, useStore } from './lib/store'
 import { Login } from './screens/Login'
 import { Hoy } from './screens/Hoy'
@@ -15,12 +15,13 @@ import { UndoToast } from './components/Bits'
 import { VideoPage } from './screens/VideoPage'
 import { IdeaPage } from './screens/IdeaPage'
 import { navigate } from './lib/nav'
+import { CLAUDE_URL } from './lib/claude'
 
 const TABS = ['hoy', 'calendario', 'tablero', 'ideas', 'inspiracion', 'canal', 'estadisticas', 'radar', 'ajustes', 'video', 'idea', 'insp', 'hallazgo'] as const
 type Tab = (typeof TABS)[number]
 
 const NAV: { group: string; items: { id: Tab; label: string; icon: React.ReactNode }[] }[] = [
-  { group: 'Mi día', items: [
+  { group: 'Tu día', items: [
     { id: 'hoy', label: 'Hoy', icon: <Sun size={22} /> },
     { id: 'calendario', label: 'Calendario', icon: <CalendarBlank size={22} /> },
     { id: 'tablero', label: 'Tablero', icon: <Kanban size={22} /> },
@@ -30,9 +31,9 @@ const NAV: { group: string; items: { id: Tab; label: string; icon: React.ReactNo
     { id: 'inspiracion', label: 'Inspiración', icon: <Sparkle size={22} /> },
     { id: 'radar', label: 'Radar', icon: <Binoculars size={22} /> },
   ] },
-  { group: 'Canal', items: [
+  { group: 'Tu canal', items: [
     { id: 'estadisticas', label: 'Estadísticas', icon: <ChartLineUp size={22} /> },
-    { id: 'canal', label: 'Mi canal', icon: <YoutubeLogo size={22} /> },
+    { id: 'canal', label: 'Tu cerebro', icon: <Brain size={22} /> },
   ] },
 ]
 
@@ -103,6 +104,7 @@ function Shell() {
           <button className="icon-btn only-mobile" onClick={() => setOpen(false)} aria-label="Cerrar menú"><X size={20} /></button>
           <button className="icon-btn only-desktop" onClick={toggleMini} aria-label={mini ? 'Desplegar menú' : 'Plegar menú'}><SidebarSimple size={20} /></button>
         </div>
+        <a className="side-new" href={CLAUDE_URL} target="_blank" rel="noreferrer" title={mini ? 'Hablar con Claude' : undefined}><Plus size={16} weight="bold" /><span className="side-label">Hablar con Claude</span></a>
         <nav className="stack" style={{ gap: 18, flex: 1, overflowY: 'auto' }}>
           {NAV.map((g) => (
             <div key={g.group} className="stack" style={{ gap: 2 }}>
@@ -111,9 +113,12 @@ function Shell() {
             </div>
           ))}
         </nav>
-        {link({ id: 'ajustes', label: 'Ajustes', icon: <Gear size={22} /> })}
+        <div className="stack" style={{ gap: 2 }}>
+          {link({ id: 'ajustes', label: 'Ajustes', icon: <Gear size={22} /> })}
+          <div className="side-me"><img src="/icon-192.png" alt="" /><span className="stack side-label" style={{ gap: 0 }}><b style={{ fontSize: 13 }}>Alba</b><span className="muted" style={{ fontSize: 11.5 }}>@albaruii</span></span></div>
+        </div>
       </aside>
-      <main className={`main${tab === 'tablero' ? ' wide' : tab === 'video' || tab === 'idea' ? ' video' : ''}`}>
+      <main className={`main${tab === 'tablero' || tab === 'calendario' ? ' wide' : tab === 'video' || tab === 'idea' ? ' video' : ''}`}>
         {error && <div className="error">Algo ha fallado: {error} <button className="btn secondary sm" onClick={reload}>Reintentar</button></div>}
         {tab === 'hoy' && <Hoy go={go} />}
         {tab === 'calendario' && <Calendario key={arg ?? 'hoy'} initialDay={arg} />}

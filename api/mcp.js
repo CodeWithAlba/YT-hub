@@ -93,7 +93,7 @@ const TOOLS = [
   },
   {
     name: 'ver_inspiracion',
-    description: 'Lee el tablero de inspiración de Alba (sección Inspiración), por categorías, con enlaces y notas.',
+    description: 'Lee el tablero de inspiración de Alba (sección Inspiración). La categoría «Estilos de edición» guarda estilos de creadoras despiezados en pasos objetivos (planos, ritmo de corte, voz, texto, sonido, color) y para qué tipo de vídeo pegan; al hablar de un vídeo nuevo, propón el estilo que mejor encaje, por categorías, con enlaces y notas.',
     inputSchema: { type: 'object', properties: {} },
     action: 'inspiracion',
   },

@@ -12,6 +12,11 @@ interface Item {
   ref_date: string | null; channel_name: string | null; channel_subs: number | null; ref_views: number | null
 }
 const KIND: Record<Item['kind'], string> = { tema: '🔥 Tema', video: '▶️ Vídeo que funciona', creadora: '👀 Creadora a seguir', formato: '🎬 Formato que funciona' }
+/** Miniatura de YouTube a partir del enlace del vídeo */
+const thumbOf = (u: string | null) => {
+  const id = u?.match(/youtu\.be\/([\w-]{11})/)?.[1] ?? u?.match(/[?&]v=([\w-]{11})/)?.[1] ?? u?.match(/shorts\/([\w-]{11})/)?.[1]
+  return id ? `https://i.ytimg.com/vi/${id}/mqdefault.jpg` : null
+}
 const compact = (n: number) => n >= 1000 ? `${(n / 1000).toLocaleString('es-ES', { maximumFractionDigits: n >= 10000 ? 0 : 1 })} mil` : String(n)
 const longDate = (d: string) => new Date(d + 'T12:00:00').toLocaleDateString('es-ES', { day: 'numeric', month: 'short', year: 'numeric' })
 
@@ -55,13 +60,14 @@ export function Radar() {
           <span className="eyebrow">Semana del {short(w)}</span>
           <div className="card list-card">
             {list.filter((i) => i.week === w).map((i) => (
-              <button key={i.id} className="list-row" onClick={() => navigate(`hallazgo/${i.id}`)}>
+              <button key={i.id} className="list-row" style={{ alignItems: 'flex-start', gap: 12 }} onClick={() => navigate(`hallazgo/${i.id}`)}>
+                {thumbOf(i.url) ? <img src={thumbOf(i.url)!} alt="" className="radar-thumb" /> : <span className="radar-thumb empty">{KIND[i.kind].split(' ')[0]}</span>}
                 <span className="stack" style={{ gap: 4, flex: 1, minWidth: 0 }}>
-                  <span className="muted small" style={{ fontWeight: 600 }}>{KIND[i.kind]}</span>
+                  <span className="muted" style={{ fontSize: 11.5, fontWeight: 600 }}>{KIND[i.kind]}</span>
                   <b className="list-title">{i.title}</b>
                   <Facts i={i} />
+                  {i.why && <span className="muted small clamp2">{i.why}</span>}
                 </span>
-                <span className="muted">›</span>
               </button>
             ))}
           </div>
@@ -109,6 +115,7 @@ export function RadarPage({ id, go }: { id: string; go: (t: string) => void }) {
         </span>
         <Facts i={i} />
       </header>
+      {thumbOf(i.url) && <a href={i.url!} target="_blank" rel="noreferrer"><img src={thumbOf(i.url)!.replace('mqdefault', 'hqdefault')} alt="" style={{ width: '100%', aspectRatio: '16/9', objectFit: 'cover', borderRadius: 20, display: 'block', boxShadow: 'var(--shadow)' }} /></a>}
       {i.metric && <section className="card" style={{ gap: 4 }}><span className="muted small" style={{ fontWeight: 600 }}>El dato</span><b style={{ color: 'var(--ok)', fontSize: 17 }}>{i.metric}</b></section>}
       {i.why && <section className="card" style={{ gap: 6 }}><h2 className="h2">Por qué funciona</h2><p style={{ margin: 0, fontSize: 15, lineHeight: 1.55, color: 'var(--ink-2)' }}>{i.why}</p></section>}
       {i.angle && <div className="angle"><span className="small" style={{ fontWeight: 700 }}>Cómo lo harías tú</span><span style={{ fontSize: 15, lineHeight: 1.55 }}>{i.angle}</span></div>}

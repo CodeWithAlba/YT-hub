@@ -1,6 +1,8 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
+import { supabase } from '../lib/supabase'
+import { CLAUDE_URL } from '../lib/claude'
 import { isNew, subsSince, useChannel } from '../lib/channel'
-import { Check, GearSix } from '@phosphor-icons/react'
+import { Check, GearSix, Microphone } from '@phosphor-icons/react'
 import { useStore } from '../lib/store'
 import { DAY_KIND, localDay } from '../lib/plan'
 import { ENOUGH } from '../lib/flows'
@@ -24,9 +26,9 @@ export function Hoy({ go }: { go: (t: string) => void }) {
 
   const header = (
     <header className="between" style={{ alignItems: 'flex-start' }}>
-      <div className="stack" style={{ gap: 6 }}>
+      <div className="stack" style={{ gap: 4 }}>
         <p className="eyebrow">{nice(t)}</p>
-        <h1 className="h1">Hoy toca</h1>
+        <h1 className="greet">{greeting()}, Alba.<br /><span className="greet-sub">¿Qué toca hoy?</span></h1>
       </div>
       <button className="icon-btn" onClick={() => go('ajustes')} aria-label="Ajustes"><GearSix size={20} /></button>
     </header>
@@ -123,22 +125,47 @@ export function Hoy({ go }: { go: (t: string) => void }) {
 }
 
 /** Suscriptores nuevos y comentarios sin contestar: solo sale si hay algo */
+function greeting() {
+  const h = new Date().getHours()
+  return h < 6 ? 'Buenas noches' : h < 14 ? 'Buenos días' : h < 21 ? 'Buenas tardes' : 'Buenas noches'
+}
+
+/** Arriba de Hoy: contarle una idea a Claude y los avisos (solo si hay algo) */
 function Novedades({ go }: { go: (t: string) => void }) {
   const { days, comments } = useChannel()
-  if (!days) return null
-  const d1 = subsSince(days, 1) ?? 0
+  const [trend, setTrend] = useState<{ id: string; title: string } | null>(null)
+  useEffect(() => {
+    supabase.from('radar_items').select('id, title').eq('status', 'nuevo').order('created_at', { ascending: false }).limit(1)
+      .then(({ data }) => setTrend(((data ?? []) as { id: string; title: string }[])[0] ?? null))
+  }, [])
+  const d1 = days ? subsSince(days, 1) ?? 0 : 0
   const fresh = comments.filter(isNew).length
-  if (d1 <= 0 && !fresh) return null
-  const bits = [d1 > 0 && `+${d1} ${d1 === 1 ? 'suscriptor' : 'suscriptores'} desde ayer`, fresh > 0 && `${fresh} ${fresh === 1 ? 'comentario nuevo' : 'comentarios nuevos'}`].filter(Boolean)
   return (
-    <button className="card news-card" onClick={() => go('estadisticas')}>
-      <span style={{ fontSize: 22 }}>{fresh ? '💬' : '🎉'}</span>
-      <span className="stack" style={{ gap: 2, flex: 1 }}>
-        <b style={{ fontSize: 15 }}>{bits.join(' · ')}</b>
-        {fresh > 0 && <span className="muted small">Toca para leerlos y contestar</span>}
-      </span>
-      <span className="muted">›</span>
-    </button>
+    <>
+      <a className="card idea-cta" href={CLAUDE_URL} target="_blank" rel="noreferrer">
+        <span className="idea-icon"><Microphone size={20} weight="fill" /></span>
+        <span className="stack" style={{ gap: 2, flex: 1 }}>
+          <b style={{ fontSize: 15.5 }}>Cuéntale una idea a Claude</b>
+          <span className="muted small">Háblale como te salga. Ella la ordena y la guarda aquí.</span>
+        </span>
+        <span className="muted">›</span>
+      </a>
+      {fresh > 0 && (
+        <button className="alert-row" onClick={() => go('estadisticas')}>
+          <span className="alert-dot" /><span style={{ flex: 1 }}><b>{fresh} {fresh === 1 ? 'comentario nuevo' : 'comentarios nuevos'}</b> <span className="muted">por contestar</span></span><span className="muted">›</span>
+        </button>
+      )}
+      {d1 > 0 && (
+        <button className="alert-row" onClick={() => go('estadisticas')}>
+          <span className="alert-dot" style={{ background: 'var(--ok-dot)' }} /><span style={{ flex: 1 }}><b>+{d1} {d1 === 1 ? 'suscriptor' : 'suscriptores'}</b> <span className="muted">desde ayer 🎉</span></span><span className="muted">›</span>
+        </button>
+      )}
+      {trend && (
+        <button className="alert-row" onClick={() => go(`hallazgo/${trend.id}`)}>
+          <span className="alert-dot" style={{ background: '#4C86E0' }} /><span style={{ flex: 1, minWidth: 0 }}><b>Tendencia:</b> <span className="muted">{trend.title}</span></span><span className="muted">›</span>
+        </button>
+      )}
+    </>
   )
 }
 

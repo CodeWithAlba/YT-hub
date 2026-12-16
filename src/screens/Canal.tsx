@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { PencilSimple, Plus } from '@phosphor-icons/react'
 import { supabase } from '../lib/supabase'
+import { CLAUDE_URL } from '../lib/claude'
 import { Sheet } from '../components/Sheet'
 import { Linkify } from '../components/Bits'
 
@@ -18,9 +19,27 @@ const LAYOUTS: { id: Layout; label: string; hint: string }[] = [
 ]
 
 /** Canal: la identidad del canal (nicho, pilares, tono, creadoras que me inspiran…). Editable aquí y por Claude. */
+/** Las ramas del cerebro: lo que Claude tiene que saber de ti. Las que faltan se rellenan hablando con ella. */
+const BRANCHES: { key: string; emoji: string; label: string; match: RegExp; hint: string }[] = [
+  { key: 'tu', emoji: '🎯', label: 'Tú', match: /de qué va|nicho/i, hint: 'Quién eres en el canal' },
+  { key: 'metas', emoji: '🧭', label: 'Metas y ritmo', match: /metas|ritmo/i, hint: 'A dónde vas y a qué ritmo' },
+  { key: 'audiencia', emoji: '👥', label: 'Audiencia', match: /audiencia/i, hint: 'Para quién haces vídeos' },
+  { key: 'historias', emoji: '📖', label: 'Historias', match: /historias/i, hint: 'Momentos tuyos para contar' },
+  { key: 'pilares', emoji: '🧱', label: 'Pilares', match: /pilares/i, hint: 'De qué hablas' },
+  { key: 'voz', emoji: '🗣️', label: 'Voz y tono', match: /tono|voz/i, hint: 'Cómo hablas y qué no' },
+  { key: 'funciona', emoji: '📈', label: 'Lo que funciona', match: /funciona/i, hint: 'Qué te ha ido bien y mal' },
+  { key: 'esqueleto', emoji: '🎬', label: 'Esqueleto de vídeo', match: /esqueleto/i, hint: 'Cómo montas un vídeo largo' },
+  { key: 'short', emoji: '📱', label: 'Receta de Short', match: /receta/i, hint: 'Cómo montas un Short' },
+  { key: 'titulos', emoji: '🖼️', label: 'Títulos y miniaturas', match: /títulos|miniatura/i, hint: 'Cómo empaquetas' },
+  { key: 'formatos', emoji: '🎞️', label: 'Formatos', match: /formatos/i, hint: 'Tipos de vídeo que haces' },
+  { key: 'pendiente', emoji: '📌', label: 'Pendiente', match: /pendiente/i, hint: 'Cosas del canal por hacer' },
+]
+
+/** Mi cerebro: todo lo que Claude sabe de ti y de tu canal, en árbol. Todo guion o propuesta lo lee antes. */
 export function Canal() {
   const [sections, setSections] = useState<Section[] | null>(null)
   const [edit, setEdit] = useState<Section | 'new' | null>(null)
+  const [open, setOpen] = useState<string | null>(null)
 
   const load = async () => {
     const { data } = await supabase.from('canal_sections').select('id, sort, emoji, title, body, layout').order('sort')
@@ -28,23 +47,75 @@ export function Canal() {
   }
   useEffect(() => { load() }, [])
 
+  const used = new Set<string>()
+  const nodes = BRANCHES.map((b) => {
+    const s = sections?.find((x) => !used.has(x.id) && b.match.test(x.title))
+    if (s) used.add(s.id)
+    return { ...b, section: s ?? null }
+  })
+  // Secciones que no encajan en ninguna rama: también salen
+  const extra = (sections ?? []).filter((s) => !used.has(s.id)).map((s) => ({ key: s.id, emoji: s.emoji ?? '✨', label: s.title, hint: '', match: /x/, section: s }))
+  const all = [...nodes, ...extra]
+  const known = all.filter((n) => n.section?.body.trim()).length
+  const pct = all.length ? Math.round((known / all.length) * 100) : 0
+  const sel = all.find((n) => n.key === open)
+
   return (
     <>
-      <header className="stack" style={{ gap: 6 }}>
+      <header className="stack" style={{ gap: 4 }}>
         <p className="eyebrow">@albaruii</p>
-        <h1 className="h1">Mi canal</h1>
-        <p className="muted small" style={{ margin: 0 }}>Quién eres en el canal y cómo lo haces. Para mirarlo antes de planificar, titular o editar un vídeo.</p>
+        <h1 className="h1">Tu cerebro</h1>
+        <p className="muted small" style={{ margin: 0 }}>Todo lo que Claude sabe de ti. Cada guion, título o idea lo lee antes, para que suene a ti.</p>
       </header>
-      {sections?.map((s) => (
-        <section key={s.id} className="card" style={{ gap: 10 }}>
-          <div className="between">
-            <h2 className="h2">{s.emoji ? `${s.emoji} ` : ''}{s.title}</h2>
-            <button className="icon-btn" onClick={() => setEdit(s)} aria-label={`Editar ${s.title}`}><PencilSimple size={16} /></button>
+
+      {sections && (
+        <section className="card brain">
+          <div className="brain-root">
+            <img src="/icon-192.png" alt="" className="brain-avatar" />
+            <b style={{ fontSize: 16 }}>Alba</b>
+            <span className="muted small">{pct} % conocido · {known} de {all.length}</span>
+            <div className="bar" style={{ width: 160 }}><span style={{ width: `${pct}%` }} /></div>
           </div>
-          <Body text={s.body} layout={s.layout} />
+          <div className="brain-trunk" />
+          <div className="brain-branches">
+            {all.map((n) => {
+              const filled = !!n.section?.body.trim()
+              return (
+                <button key={n.key} className={`brain-node${filled ? '' : ' empty'}${open === n.key ? ' on' : ''}`} onClick={() => setOpen(open === n.key ? null : n.key)}>
+                  <span className="brain-dot" />
+                  <span style={{ fontSize: 18 }}>{n.emoji}</span>
+                  <span className="stack" style={{ gap: 1, minWidth: 0, flex: 1 }}>
+                    <b style={{ fontSize: 13.5 }}>{n.label}</b>
+                    <span className="muted" style={{ fontSize: 11.5 }}>{filled ? '100 %' : 'Por contar'}</span>
+                  </span>
+                </button>
+              )
+            })}
+          </div>
         </section>
-      ))}
-      {sections && <button className="btn secondary" onClick={() => setEdit('new')}><Plus size={18} /> Añadir sección</button>}
+      )}
+
+      {sel && (
+        <section className="card" style={{ gap: 10 }}>
+          <div className="between">
+            <h2 className="h2">{sel.emoji} {sel.label}</h2>
+            {sel.section && <button className="icon-btn" onClick={() => setEdit(sel.section!)} aria-label={`Editar ${sel.label}`}><PencilSimple size={16} /></button>}
+          </div>
+          {sel.section?.body.trim() ? <Body text={sel.section.body} layout={sel.section.layout} /> : (
+            <div className="stack" style={{ gap: 10 }}>
+              <p className="muted" style={{ margin: 0 }}>Aún no está. {sel.hint}: cuéntaselo a Claude y lo apunta aquí.</p>
+              <a className="btn sm" style={{ alignSelf: 'flex-start', textDecoration: 'none' }} href={CLAUDE_URL} target="_blank" rel="noreferrer">Enséñale a Claude</a>
+            </div>
+          )}
+        </section>
+      )}
+
+      {sections && (
+        <div className="row wrap" style={{ gap: 8 }}>
+          <a className="btn" style={{ textDecoration: 'none' }} href={CLAUDE_URL} target="_blank" rel="noreferrer">Enséñale más a Claude</a>
+          <button className="btn secondary" onClick={() => setEdit('new')}><Plus size={18} /> Añadir rama</button>
+        </div>
+      )}
       {edit && <SectionForm section={edit === 'new' ? null : edit} onClose={() => setEdit(null)} onSaved={load} />}
     </>
   )

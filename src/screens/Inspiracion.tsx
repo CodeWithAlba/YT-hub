@@ -7,6 +7,7 @@ import { Sheet } from '../components/Sheet'
 import { SOURCE_EMOJI, SOURCE_LABEL, type Source } from '../lib/types'
 
 export const CATEGORIES: { name: string; emoji: string; hint: string }[] = [
+  { name: 'Estilos de edición', emoji: '🎨', hint: 'Cómo edita cada creadora, despiezado en pasos para copiarlo' },
   { name: 'Creadoras', emoji: '💗', hint: 'Canales y cuentas que me inspiran' },
   { name: 'Tipos de vídeo', emoji: '🎬', hint: 'Formatos que me gustaría hacer' },
   { name: 'Edición', emoji: '✂️', hint: 'Transiciones, ritmo, textos, trucos' },
@@ -21,7 +22,7 @@ type Format = 'ambos' | 'video' | 'short'
 interface Insp { id: string; category: string; title: string; url: string | null; note: string | null; source: Source; format: Format; image_url: string | null }
 const FORMAT_LABEL: Record<Format, string> = { video: '🎞️ Para vídeos largos', short: '📱 Para Shorts', ambos: '✨ Para los dos' }
 /** En estas categorías, lo de vídeo largo y lo de Short va por separado */
-const SPLIT = ['Edición', 'Miniaturas y títulos', 'Ganchos y guion']
+const SPLIT = ['Estilos de edición', 'Edición', 'Miniaturas y títulos', 'Ganchos y guion']
 
 const isTikTok = (i: Insp) => /tiktok/i.test(i.title) || /tiktok\.com/.test(i.url ?? '')
 /** Enlace del canal: el guardado o, si aún no hay, la búsqueda de la creadora */
