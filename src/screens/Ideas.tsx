@@ -6,7 +6,6 @@ import { Sheet } from '../components/Sheet'
 import { VideoForm } from '../components/VideoForm'
 import { IdeaSheet } from '../components/IdeaSheet'
 import { Linkify } from '../components/Bits'
-import { Inspiracion } from './Inspiracion'
 import { SOURCE_EMOJI, SOURCE_LABEL, type Idea, type Source } from '../lib/types'
 
 const FORMATS = ['Vídeo largo', 'Short', 'Serie']
@@ -18,7 +17,6 @@ export function Ideas() {
   const [adding, setAdding] = useState(false)
   const [toVideo, setToVideo] = useState<Idea | null>(null)
   const [openIdea, setOpenIdea] = useState<Idea | null>(null)
-  const [view, setView] = useState<'ideas' | 'insp'>(() => (window.location.hash.includes('inspiracion') ? 'insp' : 'ideas'))
   const [who, setWho] = useState<Source | 'todas'>('todas')
   const shown = who === 'todas' ? ideas : ideas.filter((i) => i.source === who)
   const free = shown.filter((i) => !i.video_id)
@@ -47,14 +45,9 @@ export function Ideas() {
   return (
     <>
       <header className="stack" style={{ gap: 6 }}>
-        <p className="eyebrow">{view === 'ideas' ? 'Banco de ideas' : 'Lo que me inspira'}</p>
-        <h1 className="h1">{view === 'ideas' ? 'Ideas' : 'Inspiración'}</h1>
+        <p className="eyebrow">Banco de ideas</p>
+        <h1 className="h1">Ideas</h1>
       </header>
-      <div className="seg">
-        <button aria-pressed={view === 'ideas'} onClick={() => setView('ideas')}>💡 Ideas</button>
-        <button aria-pressed={view === 'insp'} onClick={() => setView('insp')}>✨ Inspiración</button>
-      </div>
-      {view === 'insp' ? <Inspiracion /> : <>
       {!ideas.length && <p className="note">Aquí acabarán las ideas que le mandes a Claude por audio. También puedes apuntar una tú.</p>}
       {ideas.length > 0 && (
         <div className="row wrap" style={{ gap: 6 }}>
@@ -68,7 +61,6 @@ export function Ideas() {
       {used.length > 0 && <h2 className="h2" style={{ marginTop: 8 }}>Ya convertidas</h2>}
       {used.map(card)}
       <button className="fab" onClick={() => setAdding(true)} aria-label="Nueva idea"><Plus size={26} weight="bold" /></button>
-      </>}
       {adding && <IdeaForm onClose={() => setAdding(false)} />}
       {openIdea && <IdeaSheet idea={openIdea} onClose={() => setOpenIdea(null)} onToVideo={setToVideo} />}
       {toVideo && <VideoForm idea={toVideo} onClose={() => setToVideo(null)} />}

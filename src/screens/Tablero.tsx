@@ -6,6 +6,18 @@ import { STATUS_EMOJI, STATUS_HINT, STATUS_LABEL, STATUS_ORDER, videoColor, type
 import { VideoSheet } from '../components/VideoSheet'
 import { VideoForm } from '../components/VideoForm'
 
+function useMobile() {
+  const q = '(max-width: 899px)'
+  const [m, setM] = useState(() => window.matchMedia(q).matches)
+  useEffect(() => {
+    const mq = window.matchMedia(q)
+    const on = () => setM(mq.matches)
+    mq.addEventListener('change', on)
+    return () => mq.removeEventListener('change', on)
+  }, [])
+  return m
+}
+
 const FOLD_KEY = 'yt-hub:tablero-plegadas'
 const loadFolded = (): Status[] => {
   try { const v = JSON.parse(localStorage.getItem(FOLD_KEY) || 'null'); if (Array.isArray(v)) return v } catch { /* nada */ }
@@ -19,7 +31,13 @@ export function Tablero() {
   const { videos, steps, plan, updateVideo } = useStore()
   const [open, setOpen] = useState<Video | null>(null)
   const [adding, setAdding] = useState(false)
-  const [folded, setFolded] = useState<Status[]>(loadFolded)
+  const isMobile = useMobile()
+  const [deskFolded, setDeskFolded] = useState<Status[]>(loadFolded)
+  // En el móvil: abiertas solo las columnas con vídeos (salvo que las pliegues o abras tú)
+  const [mobileToggled, setMobileToggled] = useState<Partial<Record<Status, boolean>>>({})
+  const folded: Status[] = isMobile
+    ? STATUS_ORDER.filter((st) => mobileToggled[st] ?? !videos.some((v) => v.status === st))
+    : deskFolded
   const [drag, setDrag] = useState<Drag | null>(null)
   const [msg, setMsg] = useState<string | null>(null)
   const boardRef = useRef<HTMLDivElement>(null)
@@ -27,17 +45,20 @@ export function Tablero() {
   const press = useRef<{ timer: number; x: number; y: number; video: Video; el: HTMLElement; touch: boolean } | null>(null)
   const justDragged = useRef(false)
 
-  const toggleFold = (st: Status) => setFolded((f) => {
-    const n = f.includes(st) ? f.filter((x) => x !== st) : [...f, st]
-    try { localStorage.setItem(FOLD_KEY, JSON.stringify(n)) } catch { /* nada */ }
-    return n
-  })
+  const toggleFold = (st: Status) => {
+    if (isMobile) { setMobileToggled((m) => ({ ...m, [st]: !folded.includes(st) })); return }
+    setDeskFolded((f) => {
+      const n = f.includes(st) ? f.filter((x) => x !== st) : [...f, st]
+      try { localStorage.setItem(FOLD_KEY, JSON.stringify(n)) } catch { /* nada */ }
+      return n
+    })
+  }
 
   // Al entrar, el tablero empieza en la primera columna con vídeos
   const scrolled = useRef(false)
   useEffect(() => {
     const b = boardRef.current
-    if (scrolled.current || !b || !videos.length) return
+    if (scrolled.current || !b || !videos.length || isMobile) return
     scrolled.current = true
     const first = STATUS_ORDER.find((st) => videos.some((v) => v.status === st) && !folded.includes(st))
     const el = first && (b.querySelector(`[data-col="${first}"]`) as HTMLElement | null)
@@ -87,9 +108,13 @@ export function Tablero() {
       }
       const d = { ...dragRef.current!, x: e.clientX, y: e.clientY, over: colAt(e.clientX, e.clientY) }
       dragRef.current = d; setDrag(d)
-      // Llegar al borde mueve el tablero
+      // Llegar al borde mueve el tablero (en el móvil, la página)
+      if (window.innerWidth < 900) {
+        if (e.clientY > window.innerHeight - 70) window.scrollBy(0, 12)
+        else if (e.clientY < 90) window.scrollBy(0, -12)
+      }
       const b = boardRef.current
-      if (b) {
+      if (b && window.innerWidth >= 900) {
         const r = b.getBoundingClientRect()
         if (e.clientX > r.right - 40) b.scrollLeft += 14
         else if (e.clientX < r.left + 40) b.scrollLeft -= 14
@@ -104,8 +129,10 @@ export function Tablero() {
       dragRef.current = null; setDrag(null)
       justDragged.current = true; setTimeout(() => { justDragged.current = false }, 50)
       if (d.over && d.over !== d.video.status) {
-        const err = await updateVideo(d.video.id, { status: d.over })
+        const to = d.over
+        const err = await updateVideo(d.video.id, { status: to })
         if (err) setMsg(err)
+        else setMobileToggled((m) => ({ ...m, [to]: false }))
       }
     }
     window.addEventListener('pointermove', move)
@@ -145,7 +172,7 @@ export function Tablero() {
       <header className="stack" style={{ gap: 6 }}>
         <p className="eyebrow">Todos tus vídeos</p>
         <h1 className="h1">Tablero</h1>
-        <p className="muted small" style={{ margin: 0 }}>Mantén pulsada una tarjeta y arrástrala a otra columna. Toca el título de una columna para plegarla.</p>
+        <p className="muted small" style={{ margin: 0 }}>{isMobile ? 'Mantén pulsada una tarjeta y arrástrala a otro estado (también a uno plegado).' : 'Arrastra una tarjeta a otra columna. Toca el título de una columna para plegarla.'}</p>
       </header>
 
       <div className={`board${drag ? ' dragging' : ''}`} ref={boardRef}>
@@ -155,7 +182,7 @@ export function Tablero() {
           const over = drag?.over === st && drag.video.status !== st
           if (isFolded) return (
             <button key={st} data-col={st} className={`kcol folded${over ? ' over' : ''}`} onClick={() => toggleFold(st)} aria-label={`Desplegar ${STATUS_LABEL[st]}`}>
-              <CaretRight size={14} weight="bold" />
+              {isMobile ? <CaretDown size={14} weight="bold" style={{ transform: 'rotate(-90deg)' }} /> : <CaretRight size={14} weight="bold" />}
               <span className="kcol-vert">{STATUS_EMOJI[st]} {STATUS_LABEL[st]} · {list.length}</span>
             </button>
           )

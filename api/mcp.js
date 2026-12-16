@@ -87,13 +87,13 @@ const TOOLS = [
   },
   {
     name: 'guardar_seccion_canal',
-    description: 'Edita una sección de "Mi canal" (pasa id) o crea una nueva (sin id). contenido: líneas que empiezan por "- " se ven como lista; los enlaces quedan clicables. Al editar, pasa el contenido completo de la sección.',
-    inputSchema: { type: 'object', properties: { id: { type: 'string' }, titulo: { type: 'string' }, emoji: { type: 'string' }, contenido: { type: 'string' } } },
+    description: 'Edita una sección de "Mi canal" (pasa id) o crea una nueva (sin id). contenido según formato: texto (párrafos), fichas ("Título: texto" por línea), sino ("+ " = sí, "- " = no), pasos ("Nombre: detalle" por línea), checklist, etiquetas (una por línea) o lista ("- "). Líneas con "* " salen como nota. Nada de viñetas por defecto: elige el formato que mejor se lea. Al editar, pasa el contenido completo.',
+    inputSchema: { type: 'object', properties: { id: { type: 'string' }, titulo: { type: 'string' }, emoji: { type: 'string' }, contenido: { type: 'string' }, formato: { type: 'string', enum: ['texto', 'fichas', 'sino', 'pasos', 'checklist', 'etiquetas', 'lista'] } } },
     action: 'guardar_seccion_canal',
   },
   {
     name: 'ver_inspiracion',
-    description: 'Lee el tablero de inspiración de Alba (Ideas › Inspiración), por categorías, con enlaces y notas.',
+    description: 'Lee el tablero de inspiración de Alba (sección Inspiración), por categorías, con enlaces y notas.',
     inputSchema: { type: 'object', properties: {} },
     action: 'inspiracion',
   },
@@ -106,6 +106,7 @@ const TOOLS = [
         id: { type: 'string' },
         categoria: { type: 'string', enum: ['Creadoras', 'Tipos de vídeo', 'Edición', 'Ganchos y guion', 'Planos y estética', 'Música y sonido', 'Miniaturas y títulos'] },
         titulo: { type: 'string' }, enlace: { type: 'string' }, nota: { type: 'string', description: 'Qué le gusta / qué quiere copiar' },
+        origen: { type: 'string', enum: ['alba', 'claude', 'vidiq'], description: 'alba si te lo ha dicho ella; claude si lo propones tú; vidiq si sale de vidIQ' },
       },
     },
     action: 'guardar_inspiracion',
@@ -175,6 +176,52 @@ const TOOLS = [
       },
     },
     action: 'actualizar_idea',
+  },
+  {
+    name: 'ver_radar',
+    description: 'Lee el radar de tendencias de las últimas semanas (lo que funciona en su nicho y en canales de su tamaño).',
+    inputSchema: { type: 'object', properties: {} },
+    action: 'radar',
+  },
+  {
+    name: 'guardar_radar',
+    description: 'Añade hallazgos al radar de tendencias. Cada uno: qué es, por qué funciona (con el dato) y cómo podría aportar Alba desde su nicho y su tono. Úsalo tras mirar vidIQ (outliers, tendencias, canales parecidos) o lo que te cuente ella.',
+    inputSchema: {
+      type: 'object',
+      required: ['items'],
+      properties: {
+        items: {
+          type: 'array',
+          items: {
+            type: 'object',
+            required: ['titulo'],
+            properties: {
+              tipo: { type: 'string', enum: ['tema', 'video', 'creadora', 'formato'] },
+              titulo: { type: 'string' },
+              enlace: { type: 'string' },
+              por_que: { type: 'string', description: 'Por qué está funcionando' },
+              como_aportar: { type: 'string', description: 'Cómo lo haría Alba, en una o dos frases' },
+              dato: { type: 'string', description: 'Ej.: "rindió 8 veces su media", "+40 % de búsquedas"' },
+              origen: { type: 'string', enum: ['claude', 'vidiq', 'alba'] },
+              semana: fecha,
+            },
+          },
+        },
+      },
+    },
+    action: 'guardar_radar',
+  },
+  {
+    name: 'borrar_radar',
+    description: 'Borra un hallazgo del radar.',
+    inputSchema: { type: 'object', required: ['id'], properties: { id: { type: 'string' } } },
+    action: 'borrar_radar',
+  },
+  {
+    name: 'ver_comentarios',
+    description: 'Últimos comentarios del canal, con si ya están vistos o contestados. Sirve para ayudarla a contestar.',
+    inputSchema: { type: 'object', properties: {} },
+    action: 'comentarios',
   },
   {
     name: 'borrar_idea',

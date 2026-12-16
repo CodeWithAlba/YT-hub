@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { CalendarBlank, Kanban, Lightbulb, Sun, YoutubeLogo } from '@phosphor-icons/react'
+import { CalendarBlank, ChartLineUp, Gear, Kanban, Lightbulb, List, Binoculars, Sparkle, SidebarSimple, Sun, X, YoutubeLogo } from '@phosphor-icons/react'
 import { StoreProvider, useStore } from './lib/store'
 import { Login } from './screens/Login'
 import { Hoy } from './screens/Hoy'
@@ -8,10 +8,30 @@ import { Tablero } from './screens/Tablero'
 import { Ideas } from './screens/Ideas'
 import { Ajustes } from './screens/Ajustes'
 import { Canal } from './screens/Canal'
+import { Inspiracion } from './screens/Inspiracion'
+import { Estadisticas } from './screens/Estadisticas'
+import { Radar } from './screens/Radar'
 import { UndoToast } from './components/Bits'
 
-const TABS = ['hoy', 'calendario', 'tablero', 'ideas', 'canal', 'ajustes'] as const
+const TABS = ['hoy', 'calendario', 'tablero', 'ideas', 'inspiracion', 'canal', 'estadisticas', 'radar', 'ajustes'] as const
 type Tab = (typeof TABS)[number]
+
+const NAV: { group: string; items: { id: Tab; label: string; icon: React.ReactNode }[] }[] = [
+  { group: 'Mi día', items: [
+    { id: 'hoy', label: 'Hoy', icon: <Sun size={22} /> },
+    { id: 'calendario', label: 'Calendario', icon: <CalendarBlank size={22} /> },
+    { id: 'tablero', label: 'Tablero', icon: <Kanban size={22} /> },
+  ] },
+  { group: 'Crear', items: [
+    { id: 'ideas', label: 'Ideas', icon: <Lightbulb size={22} /> },
+    { id: 'inspiracion', label: 'Inspiración', icon: <Sparkle size={22} /> },
+    { id: 'radar', label: 'Radar', icon: <Binoculars size={22} /> },
+  ] },
+  { group: 'Canal', items: [
+    { id: 'estadisticas', label: 'Estadísticas', icon: <ChartLineUp size={22} /> },
+    { id: 'canal', label: 'Mi canal', icon: <YoutubeLogo size={22} /> },
+  ] },
+]
 
 function useTab(): [Tab, (t: string) => void, string | undefined] {
   const read = (): Tab => {
@@ -29,28 +49,48 @@ function useTab(): [Tab, (t: string) => void, string | undefined] {
   return [tab, (t: string) => { window.location.hash = t; window.scrollTo(0, 0) }, arg]
 }
 
+const MINI_KEY = 'yt-hub:menu-mini'
+const readMini = () => { try { return localStorage.getItem(MINI_KEY) === '1' } catch { return false } }
+
 function Shell() {
   const { session, loading, error, reload } = useStore()
   const [tab, go, arg] = useTab()
+  const [open, setOpen] = useState(false)
+  const [mini, setMini] = useState(readMini)
+  useEffect(() => { document.body.style.overflow = open ? 'hidden' : '' }, [open])
   if (loading && !session) return <div className="center"><span className="muted">Cargando…</span></div>
   if (!session) return <Login />
 
-  const tabs = [
-    { id: 'hoy', label: 'Hoy', icon: <Sun size={24} /> },
-    { id: 'calendario', label: 'Calendario', icon: <CalendarBlank size={24} /> },
-    { id: 'tablero', label: 'Tablero', icon: <Kanban size={24} /> },
-    { id: 'ideas', label: 'Ideas', icon: <Lightbulb size={24} /> },
-    { id: 'canal', label: 'Canal', icon: <YoutubeLogo size={24} /> },
-  ]
+  const toggleMini = () => setMini((m) => { try { localStorage.setItem(MINI_KEY, m ? '0' : '1') } catch { /* nada */ } return !m })
+  const nav = (t: Tab) => { setOpen(false); go(t) }
+  const link = (t: { id: Tab; label: string; icon: React.ReactNode }) => (
+    <button key={t.id} className="side-link" aria-current={tab === t.id ? 'page' : undefined} onClick={() => nav(t.id)} title={mini ? t.label : undefined}>
+      {t.icon}<span className="side-label">{t.label}</span>
+    </button>
+  )
+
   return (
-    <div className="app">
-      <aside className="sidebar">
-        <div className="brand"><span className="brand-logo">YT</span><span className="brand-name">YT Hub</span></div>
-        <nav className="stack" style={{ gap: 4 }}>
-          {tabs.map((t) => (
-            <button key={t.id} className="side-link" aria-current={tab === t.id ? 'page' : undefined} onClick={() => go(t.id)}>{t.icon}<span>{t.label}</span></button>
+    <div className={`app${mini ? ' mini' : ''}`}>
+      <header className="topbar">
+        <button className="icon-btn" onClick={() => setOpen(true)} aria-label="Abrir menú"><List size={22} /></button>
+        <span className="topbar-title">YT Hub</span>
+      </header>
+      {open && <div className="drawer-back" onClick={() => setOpen(false)} />}
+      <aside className={`sidebar${open ? ' open' : ''}`}>
+        <div className="between brand-row">
+          <div className="brand"><img src="/icon-192.png" alt="" className="brand-logo" /><span className="brand-name side-label">YT Hub</span></div>
+          <button className="icon-btn only-mobile" onClick={() => setOpen(false)} aria-label="Cerrar menú"><X size={20} /></button>
+          <button className="icon-btn only-desktop" onClick={toggleMini} aria-label={mini ? 'Desplegar menú' : 'Plegar menú'}><SidebarSimple size={20} /></button>
+        </div>
+        <nav className="stack" style={{ gap: 18, flex: 1, overflowY: 'auto' }}>
+          {NAV.map((g) => (
+            <div key={g.group} className="stack" style={{ gap: 2 }}>
+              <span className="side-group side-label">{g.group}</span>
+              {g.items.map(link)}
+            </div>
           ))}
         </nav>
+        {link({ id: 'ajustes', label: 'Ajustes', icon: <Gear size={22} /> })}
       </aside>
       <main className={`main${tab === 'tablero' ? ' wide' : ''}`}>
         {error && <div className="error">Algo ha fallado: {error} <button className="btn secondary sm" onClick={reload}>Reintentar</button></div>}
@@ -58,16 +98,12 @@ function Shell() {
         {tab === 'calendario' && <Calendario key={arg ?? 'hoy'} initialDay={arg} />}
         {tab === 'tablero' && <Tablero />}
         {tab === 'ideas' && <Ideas />}
-        {tab === 'ajustes' && <Ajustes go={go} />}
+        {tab === 'inspiracion' && <Inspiracion />}
         {tab === 'canal' && <Canal />}
+        {tab === 'estadisticas' && <Estadisticas />}
+        {tab === 'radar' && <Radar />}
+        {tab === 'ajustes' && <Ajustes go={go} />}
       </main>
-      <nav className="tabbar" aria-label="Navegación principal">
-        {tabs.map((t) => (
-          <button key={t.id} className="tab" aria-current={tab === t.id ? 'page' : undefined} onClick={() => go(t.id)}>
-            {t.icon}<span>{t.label}</span>
-          </button>
-        ))}
-      </nav>
       <UndoToast />
     </div>
   )

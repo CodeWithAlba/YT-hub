@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { isNew, subsSince, useChannel } from '../lib/channel'
 import { Check, GearSix } from '@phosphor-icons/react'
 import { useStore } from '../lib/store'
 import { DAY_KIND, localDay } from '../lib/plan'
@@ -47,6 +48,7 @@ export function Hoy({ go }: { go: (t: string) => void }) {
   return (
     <>
       {header}
+      <Novedades go={go} />
 
       {plan.risky.map((v) => (
         <button key={v.id} className="card" onClick={() => setOpenVideo(v)} style={{ background: 'var(--warn-bg)', boxShadow: 'none', border: 'none', textAlign: 'left', cursor: 'pointer', gap: 6 }}>
@@ -114,5 +116,25 @@ export function Hoy({ go }: { go: (t: string) => void }) {
       {skipping && <SkipSheet onClose={() => setSkipping(false)} />}
       {openVideo && <VideoSheet video={openVideo} onClose={() => setOpenVideo(null)} />}
     </>
+  )
+}
+
+/** Suscriptores nuevos y comentarios sin contestar: solo sale si hay algo */
+function Novedades({ go }: { go: (t: string) => void }) {
+  const { days, comments } = useChannel()
+  if (!days) return null
+  const d1 = subsSince(days, 1) ?? 0
+  const fresh = comments.filter(isNew).length
+  if (d1 <= 0 && !fresh) return null
+  const bits = [d1 > 0 && `+${d1} ${d1 === 1 ? 'suscriptor' : 'suscriptores'} desde ayer`, fresh > 0 && `${fresh} ${fresh === 1 ? 'comentario nuevo' : 'comentarios nuevos'}`].filter(Boolean)
+  return (
+    <button className="card news-card" onClick={() => go('estadisticas')}>
+      <span style={{ fontSize: 22 }}>{fresh ? '💬' : '🎉'}</span>
+      <span className="stack" style={{ gap: 2, flex: 1 }}>
+        <b style={{ fontSize: 15 }}>{bits.join(' · ')}</b>
+        {fresh > 0 && <span className="muted small">Toca para leerlos y contestar</span>}
+      </span>
+      <span className="muted">›</span>
+    </button>
   )
 }

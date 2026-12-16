@@ -28,7 +28,7 @@ interface Store {
   toggleStep: (step: Step) => Promise<void>
   skipToday: (reason: string, note?: string) => Promise<void>
   undoSkip: (day: string) => Promise<void>
-  addIdea: (i: Omit<Idea, 'id' | 'created_on' | 'video_id' | 'source'>) => Promise<void>
+  addIdea: (i: Omit<Idea, 'id' | 'created_on' | 'video_id' | 'source'> & { source?: Idea['source'] }) => Promise<void>
   updateIdea: (id: string, patch: Partial<Idea>) => Promise<void>
   deleteIdea: (id: string) => Promise<void>
   linkIdea: (ideaId: string, videoId: string) => Promise<void>

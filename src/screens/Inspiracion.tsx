@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { ArrowSquareOut, Plus } from '@phosphor-icons/react'
 import { supabase } from '../lib/supabase'
 import { Sheet } from '../components/Sheet'
+import { SOURCE_EMOJI, SOURCE_LABEL, type Source } from '../lib/types'
 
 export const CATEGORIES: { name: string; emoji: string; hint: string }[] = [
   { name: 'Creadoras', emoji: '💗', hint: 'Canales y cuentas que me inspiran' },
@@ -14,28 +15,47 @@ export const CATEGORIES: { name: string; emoji: string; hint: string }[] = [
 ]
 const emojiOf = (c: string) => CATEGORIES.find((x) => x.name === c)?.emoji ?? '✨'
 
-interface Insp { id: string; category: string; title: string; url: string | null; note: string | null }
+interface Insp { id: string; category: string; title: string; url: string | null; note: string | null; source: Source }
+
+const isTikTok = (i: Insp) => /tiktok/i.test(i.title) || /tiktok\.com/.test(i.url ?? '')
+/** Enlace del canal: el guardado o, si aún no hay, la búsqueda de la creadora */
+const linkOf = (i: Insp) => i.url ?? (i.category === 'Creadoras'
+  ? (isTikTok(i) ? `https://www.tiktok.com/search/user?q=${encodeURIComponent(i.title.replace(/·.*$/, '').replace(/\(.*\)/, '').trim())}`
+    : `https://www.youtube.com/results?search_query=${encodeURIComponent(i.title)}&sp=EgIQAg%253D%253D`)
+  : null)
 
 /** Inspiración por categorías, con el enlace para volver a verla */
 export function Inspiracion() {
   const [items, setItems] = useState<Insp[] | null>(null)
   const [cat, setCat] = useState<string | null>(null)
+  const [who, setWho] = useState<Source | 'todas'>('todas')
   const [edit, setEdit] = useState<Insp | 'new' | null>(null)
   const load = async () => {
-    const { data } = await supabase.from('inspirations').select('id, category, title, url, note').order('created_at')
+    const { data } = await supabase.from('inspirations').select('id, category, title, url, note, source').order('created_at')
     setItems((data ?? []) as Insp[])
   }
   useEffect(() => { load() }, [])
 
+  const shown = (items ?? []).filter((i) => who === 'todas' || i.source === who)
   const cats = CATEGORIES.filter((c) => !cat || c.name === cat)
   return (
     <>
-      <div className="row wrap" style={{ gap: 6 }}>
-        <button className="chip" aria-pressed={!cat} onClick={() => setCat(null)}>Todo</button>
-        {CATEGORIES.map((c) => <button key={c.name} className="chip" aria-pressed={cat === c.name} onClick={() => setCat(c.name)}>{c.emoji} {c.name}</button>)}
+      <header className="stack" style={{ gap: 6 }}>
+        <p className="eyebrow">Lo que me inspira</p>
+        <h1 className="h1">Inspiración</h1>
+      </header>
+      <div className="stack" style={{ gap: 8 }}>
+        <div className="scroller">
+          <button className="chip sm" aria-pressed={!cat} onClick={() => setCat(null)}>Todo</button>
+          {CATEGORIES.map((c) => <button key={c.name} className="chip sm" aria-pressed={cat === c.name} onClick={() => setCat(c.name)}>{c.emoji} {c.name}</button>)}
+        </div>
+        <div className="seg sm" style={{ ["--n" as string]: 4 }}>
+          <button aria-pressed={who === 'todas'} onClick={() => setWho('todas')}>Todas</button>
+          {(['alba', 'claude', 'vidiq'] as Source[]).map((s) => <button key={s} aria-pressed={who === s} onClick={() => setWho(s)}>{SOURCE_EMOJI[s]} {SOURCE_LABEL[s].replace('De ', '')}</button>)}
+        </div>
       </div>
       {items && cats.map((c) => {
-        const list = items.filter((i) => i.category === c.name)
+        const list = shown.filter((i) => i.category === c.name)
         if (!list.length && !cat) return null
         return (
           <section key={c.name} className="card" style={{ gap: 6 }}>
@@ -44,18 +64,25 @@ export function Inspiracion() {
               <span className="muted small">{c.hint}</span>
             </div>
             {!list.length && <p className="muted small" style={{ margin: 0 }}>Aún nada. Mándale el enlace a Claude o añádelo con el +.</p>}
-            {list.map((i) => (
-              <div key={i.id} className="check-row" style={{ alignItems: 'flex-start', cursor: 'pointer', padding: '10px 0' }} onClick={() => setEdit(i)}>
-                <div className="stack" style={{ gap: 3, flex: 1, minWidth: 0 }}>
-                  <b style={{ fontSize: 15 }}>{i.title}</b>
-                  {i.note && <span className="muted small" style={{ lineHeight: 1.45 }}>{i.note}</span>}
+            {list.map((i) => {
+              const href = linkOf(i)
+              return (
+                <div key={i.id} className="check-row" style={{ alignItems: 'flex-start', cursor: 'pointer', padding: '10px 0' }} onClick={() => setEdit(i)}>
+                  <div className="stack" style={{ gap: 4, flex: 1, minWidth: 0 }}>
+                    <span className="row" style={{ gap: 6, flexWrap: 'wrap' }}>
+                      <b style={{ fontSize: 15 }}>{i.title}</b>
+                      {i.source !== 'alba' && <span className={`pill xs src-${i.source}`}>{SOURCE_EMOJI[i.source]} {SOURCE_LABEL[i.source]}</span>}
+                    </span>
+                    {i.note && <span className="muted small" style={{ lineHeight: 1.45 }}>{i.note}</span>}
+                  </div>
+                  {href && <a className="icon-btn" href={href} target="_blank" rel="noreferrer" onClick={(e) => e.stopPropagation()} aria-label={i.url ? 'Abrir enlace' : 'Buscar su canal'} title={i.url ? 'Abrir' : 'Buscar su canal'}><ArrowSquareOut size={16} /></a>}
                 </div>
-                {i.url && <a className="icon-btn" href={i.url} target="_blank" rel="noreferrer" onClick={(e) => e.stopPropagation()} aria-label="Abrir enlace"><ArrowSquareOut size={16} /></a>}
-              </div>
-            ))}
+              )
+            })}
           </section>
         )
       })}
+      {items && !shown.length && <p className="note">No hay nada con este filtro.</p>}
       <button className="fab" onClick={() => setEdit('new')} aria-label="Nueva inspiración"><Plus size={26} weight="bold" /></button>
       {edit && <InspForm item={edit === 'new' ? null : edit} defaultCat={cat ?? 'Creadoras'} onClose={() => setEdit(null)} onSaved={load} />}
     </>

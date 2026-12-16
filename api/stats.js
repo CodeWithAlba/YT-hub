@@ -48,7 +48,32 @@ async function collect() {
       })
     }
   }
+  // Comentarios recientes (públicos): ¿los ha contestado ya ella?
+  const comments = []
+  try {
+    const titles = new Map(videos.map((v) => [v.id, v.title]))
+    const ct = await yt('commentThreads', { part: 'snippet,replies', allThreadsRelatedToChannelId: c.id, maxResults: '50', order: 'time', textFormat: 'plainText' })
+    for (const t of ct.items ?? []) {
+      const top = t.snippet.topLevelComment.snippet
+      if (top.authorChannelId?.value === c.id) continue // los suyos no
+      const replies = t.replies?.comments ?? []
+      comments.push({
+        id: t.id,
+        videoId: t.snippet.videoId,
+        videoTitle: titles.get(t.snippet.videoId) ?? null,
+        author: top.authorDisplayName,
+        authorImage: top.authorProfileImageUrl,
+        text: top.textDisplay,
+        publishedAt: top.publishedAt,
+        likes: top.likeCount ?? 0,
+        replies: t.snippet.totalReplyCount ?? 0,
+        answered: replies.some((r) => r.snippet.authorChannelId?.value === c.id),
+      })
+    }
+  } catch { /* si fallan los comentarios, las estadísticas siguen */ }
+
   return {
+    comments,
     channel: { subscribers: Number(c.statistics.subscriberCount ?? 0), views: Number(c.statistics.viewCount ?? 0), videos: Number(c.statistics.videoCount ?? 0) },
     videos,
   }
@@ -60,14 +85,29 @@ async function handler(req) {
   if (!body.secret) return new Response('No autorizado', { status: 401 })
   if (!process.env.YOUTUBE_API_KEY) return Response.json({ error: 'Falta YOUTUBE_API_KEY en Vercel' }, { status: 500 })
   try {
-    const { channel, videos } = await collect()
+    const { channel, videos, comments } = await collect()
+    // Creadoras de Inspiración sin enlace: buscar su canal (una vez)
+    const creators = []
+    try {
+      const pr = await fetch(`${SUPABASE_URL}/rest/v1/rpc/stats_pending_creators`, {
+        method: 'POST', headers: { apikey: SUPABASE_KEY, Authorization: `Bearer ${SUPABASE_KEY}`, 'Content-Type': 'application/json' },
+        body: JSON.stringify({ p_secret: body.secret }),
+      })
+      const pending = pr.ok ? await pr.json() : []
+      for (const p of (pending ?? []).slice(0, 10)) {
+        const q = p.title.replace(/·.*$/, '').replace(/\(.*\)/, '').trim()
+        const s = await yt('search', { part: 'snippet', type: 'channel', q, maxResults: '1' })
+        const id = s.items?.[0]?.snippet?.channelId
+        if (id) creators.push({ id: p.id, url: `https://www.youtube.com/channel/${id}`, found: s.items[0].snippet.channelTitle })
+      }
+    } catch { /* no pasa nada */ }
     const r = await fetch(`${SUPABASE_URL}/rest/v1/rpc/stats_ingest`, {
       method: 'POST',
       headers: { apikey: SUPABASE_KEY, Authorization: `Bearer ${SUPABASE_KEY}`, 'Content-Type': 'application/json' },
-      body: JSON.stringify({ p_secret: body.secret, p_channel: channel, p_videos: videos }),
+      body: JSON.stringify({ p_secret: body.secret, p_channel: channel, p_videos: videos, p_comments: comments, p_creators: creators }),
     })
     const out = await r.json().catch(() => null)
-    return Response.json({ ok: r.ok, supabase: out, subscribers: channel.subscribers, videos: videos.length }, { status: r.ok ? 200 : 500 })
+    return Response.json({ ok: r.ok, supabase: out, subscribers: channel.subscribers, videos: videos.length, comments: comments.length, creators }, { status: r.ok ? 200 : 500 })
   } catch (e) {
     return Response.json({ error: e.message }, { status: 500 })
   }
