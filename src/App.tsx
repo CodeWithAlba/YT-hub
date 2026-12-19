@@ -56,7 +56,7 @@ function useTab(): [Tab, (t: string) => void, string | undefined] {
 }
 
 const MINI_KEY = 'yt-hub:menu-mini'
-const readMini = () => { try { return localStorage.getItem(MINI_KEY) === '1' } catch { return false } }
+const readMini = () => { try { const v = localStorage.getItem(MINI_KEY); return v === null ? window.innerWidth < 1200 : v === '1' } catch { return false } }
 
 function Shell() {
   const { session, loading, error, reload } = useStore()

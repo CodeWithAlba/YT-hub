@@ -101,7 +101,7 @@ export function Calendario({ initialDay }: { initialDay?: string }) {
             })}
           </div>
         </section>
-        <div className="stack" style={{ gap: 14 }}>
+        <div className="stack cal-side" style={{ gap: 14 }}>
           <section className="card" style={{ gap: 12 }}>
             <span className="muted small" style={{ fontWeight: 600 }}>Este mes</span>
             <b style={{ fontSize: 20, letterSpacing: '-.03em' }}>{monthPubs.length} {monthPubs.length === 1 ? 'vídeo sale' : 'vídeos salen'}</b>
@@ -169,7 +169,7 @@ export function Calendario({ initialDay }: { initialDay?: string }) {
 }
 
 function useWide() {
-  const q = '(min-width: 1000px)'
+  const q = '(min-width: 700px)'
   const [w, setW] = useState(() => window.matchMedia(q).matches)
   useEffect(() => { const mq = window.matchMedia(q); const on = () => setW(mq.matches); mq.addEventListener('change', on); return () => mq.removeEventListener('change', on) }, [])
   return w

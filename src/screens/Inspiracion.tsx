@@ -69,6 +69,7 @@ export function Inspiracion() {
           </select>
         </div>
       </div>
+      <div className="masonry">
       {items && cats.map((c) => {
         const list = shown.filter((i) => i.category === c.name)
         if (!list.length && !cat) return null
@@ -89,6 +90,7 @@ export function Inspiracion() {
           </section>
         )
       })}
+      </div>
       {items && !shown.length && <p className="note">No hay nada con este filtro.</p>}
       <button className="fab" onClick={() => setEdit('new')} aria-label="Nueva inspiración"><Plus size={26} weight="bold" /></button>
       {edit && <InspForm item={edit === 'new' ? null : edit} defaultCat={cat ?? 'Creadoras'} onClose={() => setEdit(null)} onSaved={load} />}

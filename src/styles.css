@@ -372,3 +372,25 @@ body { background-image: radial-gradient(rgba(17,17,17,.10) 1px, transparent 1.2
 .mini-stat { flex: 1; background: var(--soft); border-radius: 14px; padding: 10px; display: flex; flex-direction: column; gap: 2px; }
 .mini-stat b { font-size: 18px; letter-spacing: -.03em; }
 .mini-stat span { font-size: 11.5px; color: var(--muted); }
+
+/* ── Tablet y ordenador: aprovechar el ancho (se adapta al hueco real, con menú abierto o plegado) ── */
+@media (min-width: 900px) {
+  .main { max-width: 1120px; container-type: inline-size; container-name: main; }
+}
+.two-col > .col { gap: 16px; min-width: 0; }
+@container main (min-width: 820px) {
+  .two-col { display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr); gap: 16px; align-items: start; }
+  .list-card { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 28px; }
+  .list-card > .list-row:nth-last-child(2):nth-child(odd) { border-bottom: none; }
+  .masonry { columns: 2; column-gap: 16px; }
+  .masonry > * { break-inside: avoid; margin-bottom: 16px; width: 100%; display: flex; }
+}
+@container main (max-width: 819px) { .two-col { display: flex; flex-direction: column; gap: 16px; } .masonry { display: flex; flex-direction: column; gap: 16px; } }
+/* Calendario: si no cabe el panel al lado, va debajo en dos columnas */
+@container main (max-width: 979px) {
+  .cal-wide { grid-template-columns: minmax(0, 1fr); }
+  .cal-side { display: grid !important; grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; }
+}
+@container main (max-width: 560px) { .cal-side { grid-template-columns: minmax(0, 1fr); } .bigcal-item { font-size: 10px; padding: 3px 4px; } }
+.main { container-type: inline-size; container-name: main; }
+@media (min-width: 700px) and (max-width: 899px) { .main { max-width: none; padding-left: 28px; padding-right: 28px; } }

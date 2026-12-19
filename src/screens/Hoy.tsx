@@ -51,6 +51,8 @@ export function Hoy({ go }: { go: (t: string) => void }) {
   return (
     <>
       {header}
+      <div className="two-col">
+      <div className="stack col">
       <Novedades go={go} />
 
       {plan.risky.map((v) => (
@@ -60,6 +62,8 @@ export function Hoy({ go }: { go: (t: string) => void }) {
         </button>
       ))}
 
+      </div>
+      <div className="stack col">
       {/* Lo de hoy, agrupado por vídeo */}
       <section className="card" style={{ gap: 4 }}>
         <div className="between" style={{ marginBottom: 6 }}>
@@ -115,6 +119,8 @@ export function Hoy({ go }: { go: (t: string) => void }) {
       </section>
 
       <EnMarcha />
+      </div>
+      </div>
 
       <button className="btn ghost sm" style={{ alignSelf: 'center' }} onClick={() => go('calendario')}>Ver la semana en el calendario ›</button>
 
