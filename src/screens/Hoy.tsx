@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import { supabase } from '../lib/supabase'
 import { CLAUDE_URL } from '../lib/claude'
 import { isNew, subsSince, useChannel } from '../lib/channel'
-import { Check, GearSix, Microphone } from '@phosphor-icons/react'
+import { ArrowUp, Check, GearSix, Microphone } from '@phosphor-icons/react'
 import { useStore } from '../lib/store'
 import { DAY_KIND, localDay } from '../lib/plan'
 import { ENOUGH } from '../lib/flows'
@@ -25,12 +25,12 @@ export function Hoy({ go }: { go: (t: string) => void }) {
 
 
   const header = (
-    <header className="between" style={{ alignItems: 'flex-start' }}>
-      <div className="stack" style={{ gap: 4 }}>
-        <p className="eyebrow">{nice(t)}</p>
-        <h1 className="greet">{greeting()}, Alba.<br /><span className="greet-sub">¿Qué toca hoy?</span></h1>
+    <header className="home-head">
+      <div className="home-top">
+        <span className="date-pill">{nice(t).charAt(0).toUpperCase() + nice(t).slice(1)}</span>
+        <button className="icon-btn" onClick={() => go('ajustes')} aria-label="Ajustes"><GearSix size={20} /></button>
       </div>
-      <button className="icon-btn" onClick={() => go('ajustes')} aria-label="Ajustes"><GearSix size={20} /></button>
+      <h1 className="home-greet">{greeting()}, Alba.<span>¿Qué toca hoy?</span></h1>
     </header>
   )
   if (!loaded) return header
@@ -51,6 +51,9 @@ export function Hoy({ go }: { go: (t: string) => void }) {
   return (
     <>
       {header}
+      <HomeCards go={go} />
+      <ClaudeBox />
+      <Phases go={go} />
       <div className="two-col">
       <div className="stack col">
       <Novedades go={go} />
@@ -122,7 +125,7 @@ export function Hoy({ go }: { go: (t: string) => void }) {
       </div>
       </div>
 
-      <button className="btn ghost sm" style={{ alignSelf: 'center' }} onClick={() => go('calendario')}>Ver la semana en el calendario ›</button>
+      <WeekLine go={go} />
 
       {skipping && <SkipSheet onClose={() => setSkipping(false)} />}
       {openVideo && <VideoSheet video={openVideo} onClose={() => setOpenVideo(null)} />}
@@ -148,14 +151,6 @@ function Novedades({ go }: { go: (t: string) => void }) {
   const fresh = comments.filter(isNew).length
   return (
     <>
-      <a className="card idea-cta" href={CLAUDE_URL} target="_blank" rel="noreferrer">
-        <span className="idea-icon"><Microphone size={20} weight="fill" /></span>
-        <span className="stack" style={{ gap: 2, flex: 1 }}>
-          <b style={{ fontSize: 15.5 }}>Cuéntale una idea a Claude</b>
-          <span className="muted small">Háblale como te salga. Ella la ordena y la guarda aquí.</span>
-        </span>
-        <span className="muted">›</span>
-      </a>
       {fresh > 0 && (
         <button className="alert-row" onClick={() => go('estadisticas')}>
           <span className="alert-dot" /><span style={{ flex: 1 }}><b>{fresh} {fresh === 1 ? 'comentario nuevo' : 'comentarios nuevos'}</b> <span className="muted">por contestar</span></span><span className="muted">›</span>
@@ -164,11 +159,6 @@ function Novedades({ go }: { go: (t: string) => void }) {
       {d1 > 0 && (
         <button className="alert-row" onClick={() => go('estadisticas')}>
           <span className="alert-dot" style={{ background: 'var(--ok-dot)' }} /><span style={{ flex: 1 }}><b>+{d1} {d1 === 1 ? 'suscriptor' : 'suscriptores'}</b> <span className="muted">desde ayer 🎉</span></span><span className="muted">›</span>
-        </button>
-      )}
-      {trend && (
-        <button className="alert-row" onClick={() => go(`hallazgo/${trend.id}`)}>
-          <span className="alert-dot" style={{ background: '#4C86E0' }} /><span style={{ flex: 1, minWidth: 0 }}><b>Tendencia:</b> <span className="muted">{trend.title}</span></span><span className="muted">›</span>
         </button>
       )}
     </>
@@ -203,5 +193,104 @@ function EnMarcha() {
         )
       })}
     </section>
+  )
+}
+
+const thumbOf = (u: string | null) => {
+  const id = u?.match(/youtu\.be\/([\w-]{11})/)?.[1] ?? u?.match(/[?&]v=([\w-]{11})/)?.[1] ?? u?.match(/shorts\/([\w-]{11})/)?.[1]
+  return id ? `https://i.ytimg.com/vi/${id}/mqdefault.jpg` : null
+}
+const ACTIVE_ORDER = ['edicion', 'grabado', 'grabacion', 'planificacion', 'editado']
+
+interface Card { key: string; label: string; title: string; foot: string; img?: string | null; emoji: string; tint: string; onClick: () => void }
+
+/** Las 4 tarjetas de arriba: en qué estás, tendencia, de tu diario y lo siguiente */
+function HomeCards({ go }: { go: (t: string) => void }) {
+  const { videos, steps, ideas } = useStore()
+  const [trend, setTrend] = useState<{ id: string; title: string; url: string | null; why: string | null } | null>(null)
+  const [story, setStory] = useState<{ id: string; body: string } | null>(null)
+  useEffect(() => {
+    supabase.from('radar_items').select('id, title, url, why').eq('status', 'nuevo').order('created_at', { ascending: false }).limit(1)
+      .then(({ data }) => setTrend(((data ?? []) as typeof trend[])[0] ?? null))
+    supabase.from('stories').select('id, body').order('day', { ascending: false }).limit(1)
+      .then(({ data }) => setStory(((data ?? []) as { id: string; body: string }[])[0] ?? null))
+  }, [])
+  const active = videos.filter((v) => ACTIVE_ORDER.includes(v.status))
+    .sort((a, b) => ACTIVE_ORDER.indexOf(a.status) - ACTIVE_ORDER.indexOf(b.status) || (a.publish_date ?? '9').localeCompare(b.publish_date ?? '9'))
+  const now = active[0]
+  const next = videos.filter((v) => v.id !== now?.id && v.publish_date && v.status !== 'subido' && v.status !== 'listo').sort((a, b) => a.publish_date!.localeCompare(b.publish_date!))[0]
+  const nextStep = (v: Video) => steps.filter((s) => s.video_id === v.id && !s.done_at).sort((a, b) => a.idx - b.idx)[0]?.name
+  const freeIdea = ideas.find((i) => !i.video_id)
+  const cards: Card[] = []
+  if (now) cards.push({ key: 'now', label: 'Sigue con esto', title: now.title, foot: nextStep(now) ? `Ahora: ${nextStep(now)}` : 'Casi listo', emoji: now.kind === 'short' ? '📱' : '🎞️', tint: videoColor(now.id), onClick: () => openVideo(now.id) })
+  if (trend) cards.push({ key: 'trend', label: 'Tendencia de la semana', title: trend.title, foot: 'Del radar', img: thumbOf(trend.url), emoji: '📈', tint: '#4C86E0', onClick: () => go(`hallazgo/${trend.id}`) })
+  if (story) cards.push({ key: 'story', label: 'De tu diario', title: story.body, foot: 'Puede ser un Short', emoji: '📖', tint: '#C9A27A', onClick: () => go('diario') })
+  else if (freeIdea) cards.push({ key: 'idea', label: 'De tu banco de ideas', title: freeIdea.idea.replace(/^Short:\s*/i, ''), foot: 'Sin empezar', emoji: '💡', tint: '#E0B44C', onClick: () => go(`idea/${freeIdea.id}`) })
+  if (next) cards.push({ key: 'next', label: 'Lo siguiente', title: next.title, foot: `Sale el ${nice(next.publish_date!)}`, emoji: next.kind === 'short' ? '📱' : '🎞️', tint: videoColor(next.id), onClick: () => openVideo(next.id) })
+  if (!cards.length) return null
+  return (
+    <div className="home-cards">
+      {cards.map((c, i) => (
+        <button key={c.key} className="home-card" style={{ ['--tilt' as string]: `${[-2.5, 1.5, -1.5, 2.5][i]}deg` }} onClick={c.onClick}>
+          <span className="home-card-label">{c.label}</span>
+          <span className="home-card-img" style={{ background: c.img ? `#000 url(${c.img}) center/cover` : `linear-gradient(135deg, ${c.tint}33, ${c.tint}66)` }}>
+            {!c.img && <span>{c.emoji}</span>}
+          </span>
+          <span className="home-card-title">{c.title}</span>
+          <span className="home-card-foot">{c.foot}</span>
+        </button>
+      ))}
+    </div>
+  )
+}
+
+/** La caja para hablar con Claude (abre la conversación) */
+function ClaudeBox() {
+  return (
+    <a className="claude-box" href={CLAUDE_URL} target="_blank" rel="noreferrer">
+      <span className="claude-box-text">Cuéntamelo como te salga. Una idea, algo de hoy, un vídeo que has visto…</span>
+      <span className="claude-box-row">
+        <span className="chip sm">Vídeo</span><span className="chip sm">Short</span><span className="chip sm">No sé</span>
+        <span style={{ flex: 1 }} />
+        <Microphone size={18} className="muted" />
+        <span className="claude-box-send"><ArrowUp size={16} weight="bold" /></span>
+      </span>
+    </a>
+  )
+}
+
+/** Fila de fases: cuántos vídeos hay en cada una */
+function Phases({ go }: { go: (t: string) => void }) {
+  const { videos } = useStore()
+  const n = (ss: string[]) => videos.filter((v) => ss.includes(v.status)).length
+  const items = [
+    { k: 'Planificando', n: n(['idea', 'planificacion']), sub: 'ideas y planes' },
+    { k: 'Editando', n: n(['edicion']), sub: 'en la tablet' },
+    { k: 'Pendiente de subir', n: n(['editado', 'listo']), sub: 'listos o casi' },
+  ]
+  return (
+    <div className="phases">
+      {items.map((it, i) => (
+        <button key={it.k} className="phase" onClick={() => go('tablero')}>
+          <span className="phase-top"><span className="phase-num">{i + 1}</span>{it.k}</span>
+          <span className="phase-sub"><b>{it.n}</b> {it.n === 1 ? 'vídeo' : 'vídeos'}</span>
+        </button>
+      ))}
+    </div>
+  )
+}
+
+/** Revisión semanal: una sola línea */
+function WeekLine({ go }: { go: (t: string) => void }) {
+  const { steps, videos } = useStore()
+  const t = today()
+  const monday = (() => { const d = new Date(t + 'T12:00:00'); d.setDate(d.getDate() - ((d.getDay() + 6) % 7)); return d.toISOString().slice(0, 10) })()
+  const done = steps.filter((s) => s.done_at && localDay(s.done_at) >= monday).length
+  const ready = videos.filter((v) => (v.status === 'listo' || v.status === 'subido') && v.publish_date && v.publish_date >= monday).length
+  return (
+    <button className="week-line" onClick={() => go('calendario')}>
+      <b>Esta semana</b><span className="muted">{done} {done === 1 ? 'paso hecho' : 'pasos hechos'} · {ready} {ready === 1 ? 'vídeo programado' : 'vídeos programados'}</span>
+      <span style={{ flex: 1 }} /><span className="muted">Ver calendario ›</span>
+    </button>
   )
 }

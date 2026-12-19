@@ -42,3 +42,8 @@ Lo que Alba quiere sacar de las 10 pantallas. Contenido y estructura de YT Hub, 
 
 ## Ya hecho hoy
 - Días de grabación (finde) y estado que avanza solo.
+
+## Pantalla Hoy estilo Otto (19 dic, por voz)
+- [ ] 4 tarjetas con imagen, mismo formato: «Sigue con esto» (vídeo en edición + siguiente paso), «Tendencia de la semana» (radar), «De tu diario» (idea de sus tardes/findes; si no hay, idea del banco), «Lo siguiente» (próximo vídeo planeado)
+- [ ] Botón para hablar con Claude: abrir ESTE chat (falta que Alba pase el enlace claude.ai/chat/…)
+- [ ] Fila de fases con contador: Planificando · Editando · Pendiente de subir
