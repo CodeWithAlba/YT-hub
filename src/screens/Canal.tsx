@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { PencilSimple, Plus } from '@phosphor-icons/react'
 import { supabase } from '../lib/supabase'
 import { CLAUDE_URL } from '../lib/claude'
@@ -64,65 +64,135 @@ export function Canal() {
   const pct = all.length ? Math.round((known / all.length) * 100) : 0
   const sel = all.find((n) => n.key === open)
 
+  const current = sel ?? all[0]
+  const preview = (n: typeof all[number]) => {
+    const l = n.section?.body.split('\n').map((x) => x.replace(/^[-+*>#\s]+|\[( |x)\]\s*/g, '').trim()).find(Boolean)
+    return l ?? n.hint ?? ''
+  }
+
   return (
     <>
-      <header className="stack" style={{ gap: 4 }}>
-        <p className="eyebrow">@albaruii</p>
-        <h1 className="h1">Tu cerebro</h1>
-        <p className="muted small" style={{ margin: 0 }}>Todo lo que Claude sabe de ti. Cada guion, título o idea lo lee antes, para que suene a ti.</p>
+      <header className="brain-head">
+        <div className="stack" style={{ gap: 6 }}>
+          <h1 className="brain-h1"><span>Tu</span> cerebro</h1>
+          <p className="muted" style={{ margin: 0, fontSize: 14 }}>Todo lo que Claude sabe de ti. Cada guion, idea y edición lo lee antes.</p>
+        </div>
+        <a className="btn sm" style={{ textDecoration: 'none', whiteSpace: 'nowrap' }} href={CLAUDE_URL} target="_blank" rel="noreferrer">✦ Enséñale más a Claude</a>
       </header>
 
-      {sections && (
-        <section className="card brain">
-          <div className="brain-root">
-            <img src="/icon-192.png" alt="" className="brain-avatar" />
-            <b style={{ fontSize: 16 }}>Alba</b>
-            <span className="muted small">{pct} % conocido · {known} de {all.length}</span>
-            <div className="bar" style={{ width: 160 }}><span style={{ width: `${pct}%` }} /></div>
-          </div>
-          <div className="brain-trunk" />
-          <div className="brain-branches">
-            {all.map((n) => {
-              const filled = !!n.section?.body.trim()
-              return (
-                <button key={n.key} className={`brain-node${filled ? '' : ' empty'}${open === n.key ? ' on' : ''}`} onClick={() => setOpen(open === n.key ? null : n.key)}>
-                  <span className="brain-dot" />
-                  <span style={{ fontSize: 18 }}>{n.emoji}</span>
-                  <span className="stack" style={{ gap: 1, minWidth: 0, flex: 1 }}>
-                    <b style={{ fontSize: 13.5 }}>{n.label}</b>
-                    <span className="muted" style={{ fontSize: 11.5 }}>{filled ? '100 %' : 'Por contar'}</span>
-                  </span>
-                </button>
-              )
-            })}
-          </div>
-        </section>
-      )}
-
-      {sel && (
-        <section className="card" style={{ gap: 10 }}>
-          <div className="between">
-            <h2 className="h2">{sel.emoji} {sel.label}</h2>
-            {sel.key === 'historias' && <a className="btn secondary sm" style={{ textDecoration: 'none' }} href="#diario">Abrir diario</a>}
-            {sel.section && sel.section.id !== 'diario' && <button className="icon-btn" onClick={() => setEdit(sel.section!)} aria-label={`Editar ${sel.label}`}><PencilSimple size={16} /></button>}
-          </div>
-          {sel.section?.body.trim() ? <Body text={sel.section.body} layout={sel.section.layout} /> : (
-            <div className="stack" style={{ gap: 10 }}>
-              <p className="muted" style={{ margin: 0 }}>Aún no está. {sel.hint}: cuéntaselo a Claude y lo apunta aquí.</p>
-              <a className="btn sm" style={{ alignSelf: 'flex-start', textDecoration: 'none' }} href={CLAUDE_URL} target="_blank" rel="noreferrer">Enséñale a Claude</a>
+      {sections && current && (
+        <BrainLayout
+          orb={(
+            <div className="brain-orb-col">
+              <BrainOrb />
+              <b style={{ fontSize: 16, marginTop: 6 }}>Alba</b>
+              <span className="muted small">@albaruii</span>
+              <span className="brain-pct">{pct}%<small>conocido</small></span>
             </div>
           )}
-        </section>
+          list={all.map((n) => {
+            const filled = !!n.section?.body.trim()
+            return (
+              <button key={n.key} data-node className={`brain-item${current.key === n.key ? ' on' : ''}${filled ? '' : ' empty'}`} onClick={() => setOpen(n.key)}>
+                <span className="brain-ring" />
+                <span className="stack" style={{ gap: 1, flex: 1, minWidth: 0 }}>
+                  <b className="brain-item-title">{n.label}</b>
+                  <span className="brain-item-sub">{filled ? preview(n) : 'Por contar'}</span>
+                </span>
+                <span className="brain-item-pct">{filled ? '100%' : '0%'}</span>
+              </button>
+            )
+          })}
+          detail={(
+            <div className="brain-detail">
+              <span className="brain-eyebrow">Lo que sabe Claude</span>
+              <div className="between" style={{ alignItems: 'flex-start' }}>
+                <h2 className="brain-detail-title">{current.label}</h2>
+                {current.section && current.section.id !== 'diario' && <button className="icon-btn" onClick={() => setEdit(current.section!)} aria-label={`Editar ${current.label}`}><PencilSimple size={15} /></button>}
+              </div>
+              <span className="muted small">{current.section?.body.trim() ? `100% conocido · ${preview(current)}` : `0% conocido · ${current.hint}`}</span>
+              <Detail key={current.key} section={current.section} />
+              <a className="btn" style={{ textDecoration: 'none', justifyContent: 'center' }} href={CLAUDE_URL} target="_blank" rel="noreferrer">Enséñale a Claude sobre esto</a>
+              {current.key === 'historias' && <a className="btn secondary" style={{ textDecoration: 'none', justifyContent: 'center' }} href="#diario">Abrir diario</a>}
+            </div>
+          )}
+        />
       )}
 
-      {sections && (
-        <div className="row wrap" style={{ gap: 8 }}>
-          <a className="btn" style={{ textDecoration: 'none' }} href={CLAUDE_URL} target="_blank" rel="noreferrer">Enséñale más a Claude</a>
-          <button className="btn secondary" onClick={() => setEdit('new')}><Plus size={18} /> Añadir rama</button>
-        </div>
-      )}
+      {sections && <button className="btn ghost sm" style={{ alignSelf: 'flex-start' }} onClick={() => setEdit('new')}><Plus size={16} /> Añadir rama</button>}
       {edit && <SectionForm section={edit === 'new' ? null : edit} onClose={() => setEdit(null)} onSaved={load} />}
     </>
+  )
+}
+
+/** Lo que sabe de una rama, plegado; «Leer todo» lo despliega */
+function Detail({ section }: { section: Section | null }) {
+  const [all, setAll] = useState(false)
+  if (!section?.body.trim()) return <p className="muted" style={{ margin: 0, fontSize: 14 }}>Aún no lo sabe. Cuéntaselo a Claude y lo apunta aquí.</p>
+  const long = section.body.length > 380
+  return (
+    <>
+      <div className={long && !all ? 'clamp' : ''} style={long && !all ? { maxHeight: 260 } : undefined}><Body text={section.body} layout={section.layout} /></div>
+      {long && <button className="btn secondary" style={{ justifyContent: 'center' }} onClick={() => setAll((x) => !x)}>{all ? 'Ver menos' : 'Leer todo lo que sabe'}</button>}
+    </>
+  )
+}
+
+/** Tres columnas (esfera · ramas · detalle) con líneas curvas de la esfera a cada rama */
+function BrainLayout({ orb, list, detail }: { orb: React.ReactNode; list: React.ReactNode; detail: React.ReactNode }) {
+  const wrap = useRef<HTMLDivElement>(null)
+  const [paths, setPaths] = useState<string[]>([])
+  useLayoutEffect(() => {
+    const el = wrap.current; if (!el) return
+    const draw = () => {
+      const box = el.getBoundingClientRect()
+      const o = el.querySelector('.brain-orb')?.getBoundingClientRect()
+      const items = [...el.querySelectorAll('[data-node]')].map((n) => n.getBoundingClientRect())
+      if (!o || !items.length || items[0].left < o.right) { setPaths((p) => (p.length ? [] : p)); return }
+      const sx = o.right - box.left - o.width * 0.08, sy = o.top - box.top + o.height / 2
+      const next = items.map((r) => {
+        const ex = r.left - box.left, ey = r.top - box.top + r.height / 2, mx = (sx + ex) / 2
+        return `M${sx.toFixed(1)},${sy.toFixed(1)} C${mx.toFixed(1)},${sy.toFixed(1)} ${mx.toFixed(1)},${ey.toFixed(1)} ${ex.toFixed(1)},${ey.toFixed(1)}`
+      })
+      setPaths((p) => (p.join() === next.join() ? p : next))
+    }
+    draw()
+    const ro = new ResizeObserver(draw); ro.observe(el)
+    window.addEventListener('scroll', draw, { passive: true })
+    return () => { ro.disconnect(); window.removeEventListener('scroll', draw) }
+  }, [])
+  return (
+    <section className="brain2" ref={wrap}>
+      <svg className="brain-lines" aria-hidden="true">{paths.map((d, i) => <path key={i} d={d} />)}</svg>
+      {orb}
+      <div className="brain-list">{list}</div>
+      {detail}
+    </section>
+  )
+}
+
+/** Esfera de puntos con tu foto en el centro */
+function BrainOrb() {
+  const dots = useMemo(() => {
+    const out: { x: number; y: number; r: number; o: number; c: boolean }[] = []
+    const N = 520, rot = 0.5
+    for (let i = 0; i < N; i++) {
+      const y = 1 - (i / (N - 1)) * 2, rad = Math.sqrt(1 - y * y), th = i * 2.39996
+      let x = Math.cos(th) * rad, z = Math.sin(th) * rad
+      const x2 = x * Math.cos(rot) - z * Math.sin(rot); z = x * Math.sin(rot) + z * Math.cos(rot); x = x2
+      const wob = 1 + 0.06 * Math.sin(th * 3 + y * 4)
+      const d = (z + 1) / 2
+      out.push({ x: 100 + x * 88 * wob, y: 100 + y * 84 * wob, r: 0.7 + d * 1.5, o: 0.15 + d * 0.65, c: i % 23 === 0 && z > 0 })
+    }
+    return out.sort((a, b) => a.o - b.o)
+  }, [])
+  return (
+    <div className="brain-orb">
+      <svg viewBox="0 0 200 200" aria-hidden="true">
+        {dots.map((d, i) => <circle key={i} cx={d.x} cy={d.y} r={d.r} fill={d.c ? '#7B6CF0' : '#3A3A55'} opacity={d.o} />)}
+      </svg>
+      <img src="/icon-192.png" alt="Alba" className="brain-photo" />
+    </div>
   )
 }
 
