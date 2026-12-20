@@ -23,13 +23,13 @@ const longDate = (d: string) => new Date(d + 'T12:00:00').toLocaleDateString('es
 /** Fecha del vídeo, canal y su tamaño: para saber si es reciente y si es un canal como el tuyo */
 function Facts({ i }: { i: Item }) {
   const bits = [
-    i.ref_date && (i.kind === 'creadora' ? null : `📅 ${longDate(i.ref_date)}`),
-    i.channel_name && i.kind !== 'creadora' && `de ${i.channel_name}`,
-    i.channel_subs != null && `👥 ${compact(i.channel_subs)} subs`,
-    i.ref_views != null && i.kind !== 'creadora' && `👁 ${compact(i.ref_views)} visitas`,
+    i.ref_date && (i.kind === 'creadora' ? null : longDate(i.ref_date)),
+    i.channel_name && i.kind !== 'creadora' && i.channel_name,
+    i.channel_subs != null && `${compact(i.channel_subs)} subs`,
+    i.ref_views != null && i.kind !== 'creadora' && `${compact(i.ref_views)} visitas`,
   ].filter(Boolean)
-  if (!bits.length) return <span className="muted small">📅 Sin fecha todavía</span>
-  return <span className="muted small" style={{ fontWeight: 600 }}>{bits.join(' · ')}</span>
+  if (!bits.length) return <span className="muted small">Sin fecha todavía</span>
+  return <span className="small" style={{ color: '#6E6E72' }}>{bits.join(' · ')}</span>
 }
 
 /** Radar: lista limpia; cada hallazgo se abre en su página */
@@ -41,38 +41,57 @@ export function Radar() {
       .then(({ data }) => setItems((data ?? []) as Item[]))
   }, [])
   const list = (items ?? []).filter((i) => i.status === view)
-  const weeks = [...new Set(list.map((i) => i.week))]
   const fresh = (items ?? []).filter((i) => i.status === 'nuevo').length
+  const saved = (items ?? []).filter((i) => i.status === 'guardado').length
+  const latest = items?.[0]?.week
+  const best = list.find((i) => i.metric)
+  const COLS: { title: string; dot: string; note: string; kinds: Item['kind'][]; cta: string }[] = [
+    { title: 'Vídeos que funcionan', dot: '#3FA66B', note: 'más visitas que su media', kinds: ['video', 'tema'], cta: 'Hacer uno así' },
+    { title: 'Formatos para copiar', dot: '#4C86E0', note: 'estructura que se repite', kinds: ['formato'], cta: 'Hacer uno así' },
+    { title: 'Creadoras a seguir', dot: '#D9608C', note: 'de tu tamaño', kinds: ['creadora'], cta: 'Ver por qué' },
+  ]
+  const cols = COLS.map((c) => ({ ...c, list: list.filter((i) => c.kinds.includes(i.kind)) })).filter((c) => c.list.length)
 
   return (
     <>
-      <header className="stack" style={{ gap: 6 }}>
-        <p className="eyebrow">Tendencias</p>
-        <h1 className="h1">Radar</h1>
-      </header>
-      <div className="seg sm">
-        <button aria-pressed={view === 'nuevo'} onClick={() => setView('nuevo')}>Por revisar{fresh ? ` · ${fresh}` : ''}</button>
-        <button aria-pressed={view === 'guardado'} onClick={() => setView('guardado')}>Guardado</button>
-      </div>
-      {items && !list.length && <p className="note">{view === 'nuevo' ? 'Nada nuevo por ahora. Cuando Claude encuentre algo, saldrá aquí.' : 'Aún no has guardado nada del radar.'}</p>}
-      {weeks.map((w) => (
-        <section key={w} className="stack" style={{ gap: 8 }}>
-          <span className="eyebrow">Semana del {short(w)}</span>
-          <div className="radar-grid">
-            {list.filter((i) => i.week === w).map((i) => (
-              <button key={i.id} className="radar-card" onClick={() => navigate(`hallazgo/${i.id}`)}>
-                {thumbOf(i.url) ? <img src={thumbOf(i.url)!.replace('mqdefault', 'hqdefault')} alt="" className="radar-img" /> : <span className="radar-img empty">{KIND[i.kind].split(' ')[0]}</span>}
-                <span className="stack" style={{ gap: 4, padding: '12px 14px 14px', minWidth: 0 }}>
-                  <span className="muted" style={{ fontSize: 11.5, fontWeight: 600 }}>{KIND[i.kind]}</span>
-                  <b className="list-title">{i.title}</b>
-                  <Facts i={i} />
-                  {i.why && <span className="muted small clamp2">{i.why}</span>}
-                </span>
-              </button>
-            ))}
+      <header className="stack" style={{ gap: 10 }}>
+        <div className="row" style={{ gap: 12, alignItems: 'center', flexWrap: 'wrap' }}>
+          <h1 className="brain-h1"><span>Tu</span> radar</h1>
+          <div className="pill-switch">
+            <button aria-pressed={view === 'nuevo'} onClick={() => setView('nuevo')}>Por revisar{fresh ? ` · ${fresh}` : ''}</button>
+            <button aria-pressed={view === 'guardado'} onClick={() => setView('guardado')}>Guardado{saved ? ` · ${saved}` : ''}</button>
           </div>
-        </section>
-      ))}
+        </div>
+        <p className="radar-lead">Lo que les está funcionando a creadoras como tú{latest ? <>: <b>{fresh} {fresh === 1 ? 'hallazgo nuevo' : 'hallazgos nuevos'}</b> de la semana del {short(latest)}</> : ''}. Qué copiar, qué formato repetir y a quién seguir.</p>
+      </header>
+
+      {items && (
+        <div className="stat-row">
+          <div className="stat-card"><span className="stat-label">Por revisar</span><b className="stat-num">{fresh}</b><span className="stat-sub">hallazgos nuevos</span></div>
+          <div className="stat-card"><span className="stat-label">Guardados</span><b className="stat-num">{saved}</b><span className="stat-sub">para hacer algún día</span></div>
+          <div className="stat-card wide"><span className="stat-label">Mejor dato</span><b className="stat-num sm">{best?.metric ?? '—'}</b><span className="stat-sub">{best ? best.title : 'Aún no hay datos'}</span></div>
+        </div>
+      )}
+
+      {items && !list.length && <p className="note">{view === 'nuevo' ? 'Nada nuevo por ahora. Cada lunes Claude busca lo que funciona y lo deja aquí.' : 'Aún no has guardado nada del radar.'}</p>}
+      <div className="radar-cols">
+        {cols.map((c) => (
+          <section key={c.title} className="card radar-col">
+            <div className="between"><b className="radar-col-title"><span className="dot" style={{ background: c.dot }} />{c.title}</b><span className="muted" style={{ fontSize: 11.5 }}>{c.note}</span></div>
+            {c.list.map((i) => (
+              <div key={i.id} className="radar-row">
+                {thumbOf(i.url) ? <img src={thumbOf(i.url)!} alt="" className="radar-row-img" /> : <span className="radar-row-img empty">{KIND[i.kind].split(' ')[0]}</span>}
+                <span className="stack" style={{ gap: 3, minWidth: 0, flex: 1 }}>
+                  <b className="radar-row-title">{i.title}</b>
+                  <Facts i={i} />
+                  {(i.metric || i.why) && <span className="muted small clamp2">{i.metric ?? i.why}</span>}
+                  <button className="link-btn" onClick={() => navigate(`hallazgo/${i.id}`)}>{c.cta}</button>
+                </span>
+              </div>
+            ))}
+          </section>
+        ))}
+      </div>
     </>
   )
 }
