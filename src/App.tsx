@@ -1,11 +1,12 @@
 import { useEffect, useState } from 'react'
-import { BookOpenText, Brain, Plus, CalendarBlank, ChartLineUp, Gear, Kanban, Lightbulb, List, Binoculars, Sparkle, SidebarSimple, Sun, X, YoutubeLogo, FilmStrip } from '@phosphor-icons/react'
+import { BookOpenText, Brain, Plus, CalendarBlank, ChartLineUp, Gear, Kanban, Lightbulb, List, Binoculars, Sparkle, SidebarSimple, Sun, X, YoutubeLogo, FilmStrip, Article } from '@phosphor-icons/react'
 import { StoreProvider, useStore } from './lib/store'
 import { Login } from './screens/Login'
 import { Hoy } from './screens/Hoy'
 import { Calendario } from './screens/Calendario'
 import { Tablero } from './screens/Tablero'
 import { Videos } from './screens/Videos'
+import { Guiones } from './screens/Guiones'
 import { Ideas } from './screens/Ideas'
 import { Ajustes } from './screens/Ajustes'
 import { Canal } from './screens/Canal'
@@ -19,7 +20,7 @@ import { IdeaPage } from './screens/IdeaPage'
 import { navigate } from './lib/nav'
 import { CLAUDE_URL } from './lib/claude'
 
-const TABS = ['hoy', 'calendario', 'tablero', 'ideas', 'inspiracion', 'canal', 'estadisticas', 'radar', 'ajustes', 'video', 'idea', 'insp', 'hallazgo', 'diario', 'videos'] as const
+const TABS = ['hoy', 'calendario', 'tablero', 'ideas', 'inspiracion', 'canal', 'estadisticas', 'radar', 'ajustes', 'video', 'idea', 'insp', 'hallazgo', 'diario', 'videos', 'guiones'] as const
 type Tab = (typeof TABS)[number]
 
 const NAV: { group: string; items: { id: Tab; label: string; icon: React.ReactNode }[] }[] = [
@@ -33,6 +34,7 @@ const NAV: { group: string; items: { id: Tab; label: string; icon: React.ReactNo
     { id: 'ideas', label: 'Ideas', icon: <Lightbulb size={22} /> },
     { id: 'inspiracion', label: 'Inspiración', icon: <Sparkle size={22} /> },
     { id: 'radar', label: 'Radar', icon: <Binoculars size={22} /> },
+    { id: 'guiones', label: 'Guiones', icon: <Article size={22} /> },
     { id: 'diario', label: 'Diario', icon: <BookOpenText size={22} /> },
   ] },
   { group: 'Tu canal', items: [
@@ -122,7 +124,7 @@ function Shell() {
           <div className="side-me"><img src="/icon-192.png" alt="" /><span className="stack side-label" style={{ gap: 0 }}><b style={{ fontSize: 13 }}>Alba</b><span className="muted" style={{ fontSize: 11.5 }}>@albaruii</span></span></div>
         </div>
       </aside>
-      <main className={`main${tab === 'tablero' || tab === 'calendario' ? ' wide' : tab === 'video' || tab === 'idea' ? ' video' : ''}`}>
+      <main className={`main${tab === 'tablero' || tab === 'calendario' || tab === 'guiones' ? ' wide' : tab === 'video' || tab === 'idea' ? ' video' : ''}`}>
         {error && <div className="error">Algo ha fallado: {error} <button className="btn secondary sm" onClick={reload}>Reintentar</button></div>}
         {tab === 'hoy' && <Hoy go={go} />}
         {tab === 'calendario' && <Calendario key={arg ?? 'hoy'} initialDay={arg} />}
@@ -134,6 +136,7 @@ function Shell() {
         {tab === 'radar' && <Radar />}
         {tab === 'diario' && <Diario />}
         {tab === 'videos' && <Videos />}
+        {tab === 'guiones' && <Guiones />}
         {tab === 'ajustes' && <Ajustes go={go} />}
         {tab === 'video' && arg && <VideoPage key={arg} id={arg} go={go} />}
         {tab === 'idea' && arg && <IdeaPage key={arg} id={arg} go={go} />}
