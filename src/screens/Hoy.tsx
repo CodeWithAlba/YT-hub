@@ -6,7 +6,7 @@ import { ArrowUp, Check, GearSix, Microphone } from '@phosphor-icons/react'
 import { useStore } from '../lib/store'
 import { DAY_KIND, localDay } from '../lib/plan'
 import { ENOUGH } from '../lib/flows'
-import { isoDow, nice, today } from '../lib/dates'
+import { addDays, isoDow, nice, today } from '../lib/dates'
 import { SkipSheet } from '../components/SkipSheet'
 import { VideoSheet } from '../components/VideoSheet'
 import { VideoPill } from '../components/Bits'
@@ -16,7 +16,7 @@ import { openVideo } from '../lib/nav'
 
 /** Hoy: solo lo de hoy, agrupado por vídeo */
 export function Hoy({ go }: { go: (t: string) => void }) {
-  const { loaded, plan, steps, videos, skips, caps, toggleStep, undoSkip } = useStore()
+  const { loaded, plan, steps, videos, skips, caps, toggleStep, undoSkip, updateVideo } = useStore()
   const t = today()
   const sel = t
   const [skipping, setSkipping] = useState(false)
@@ -58,12 +58,20 @@ export function Hoy({ go }: { go: (t: string) => void }) {
       <div className="stack col">
       <Novedades go={go} />
 
-      {plan.risky.map((v) => (
-        <button key={v.id} className="card" onClick={() => setOpenVideo(v)} style={{ background: 'var(--warn-bg)', boxShadow: 'none', border: 'none', textAlign: 'left', cursor: 'pointer', gap: 6 }}>
-          <span style={{ color: 'var(--warn)', fontWeight: 700 }}>Ojo con «{v.title}»</span>
-          <span className="small">Ni usando el finde da tiempo a dejarlo programado 2 días antes. Toca para ver opciones.</span>
-        </button>
-      ))}
+      {plan.risky.map((v) => {
+        const ready = plan.readyOn.get(v.id)
+        const newDate = ready ? addDays(ready, 2) : addDays(v.publish_date!, 14)
+        return (
+          <div key={v.id} className="card risk-card">
+            <span className="risk-title">«{v.title}» no llega al {nice(v.publish_date!)}</span>
+            <span className="small">Con el tiempo que tienes {ready ? `quedaría listo el ${nice(ready)}` : 'no da para terminarlo antes'}. Puedes moverlo o meterle más horas.</span>
+            <div className="row wrap" style={{ gap: 8 }}>
+              <button className="btn sm" onClick={() => updateVideo(v.id, { publish_date: newDate })}>Mover al {nice(newDate)}</button>
+              <button className="btn secondary sm" onClick={() => go(`video/${v.id}`)}>Ver vídeo</button>
+            </div>
+          </div>
+        )
+      })}
 
       </div>
       <div className="stack col">
@@ -264,7 +272,7 @@ function Phases({ go }: { go: (t: string) => void }) {
   const { videos } = useStore()
   const n = (ss: string[]) => videos.filter((v) => ss.includes(v.status)).length
   const items = [
-    { k: 'Planificando', n: n(['idea', 'planificacion']), sub: 'ideas y planes' },
+    { k: 'Planificando', n: n(['planificacion', 'grabacion', 'grabado']), sub: 'por planificar o editar' },
     { k: 'Editando', n: n(['edicion']), sub: 'en la tablet' },
     { k: 'Pendiente de subir', n: n(['editado', 'listo']), sub: 'listos o casi' },
   ]
