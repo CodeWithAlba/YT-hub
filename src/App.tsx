@@ -1,10 +1,11 @@
 import { useEffect, useState } from 'react'
-import { BookOpenText, Brain, Plus, CalendarBlank, ChartLineUp, Gear, Kanban, Lightbulb, List, Binoculars, Sparkle, SidebarSimple, Sun, X, YoutubeLogo } from '@phosphor-icons/react'
+import { BookOpenText, Brain, Plus, CalendarBlank, ChartLineUp, Gear, Kanban, Lightbulb, List, Binoculars, Sparkle, SidebarSimple, Sun, X, YoutubeLogo, FilmStrip } from '@phosphor-icons/react'
 import { StoreProvider, useStore } from './lib/store'
 import { Login } from './screens/Login'
 import { Hoy } from './screens/Hoy'
 import { Calendario } from './screens/Calendario'
 import { Tablero } from './screens/Tablero'
+import { Videos } from './screens/Videos'
 import { Ideas } from './screens/Ideas'
 import { Ajustes } from './screens/Ajustes'
 import { Canal } from './screens/Canal'
@@ -18,7 +19,7 @@ import { IdeaPage } from './screens/IdeaPage'
 import { navigate } from './lib/nav'
 import { CLAUDE_URL } from './lib/claude'
 
-const TABS = ['hoy', 'calendario', 'tablero', 'ideas', 'inspiracion', 'canal', 'estadisticas', 'radar', 'ajustes', 'video', 'idea', 'insp', 'hallazgo', 'diario'] as const
+const TABS = ['hoy', 'calendario', 'tablero', 'ideas', 'inspiracion', 'canal', 'estadisticas', 'radar', 'ajustes', 'video', 'idea', 'insp', 'hallazgo', 'diario', 'videos'] as const
 type Tab = (typeof TABS)[number]
 
 const NAV: { group: string; items: { id: Tab; label: string; icon: React.ReactNode }[] }[] = [
@@ -26,6 +27,7 @@ const NAV: { group: string; items: { id: Tab; label: string; icon: React.ReactNo
     { id: 'hoy', label: 'Hoy', icon: <Sun size={22} /> },
     { id: 'calendario', label: 'Calendario', icon: <CalendarBlank size={22} /> },
     { id: 'tablero', label: 'Tablero', icon: <Kanban size={22} /> },
+    { id: 'videos', label: 'Vídeos', icon: <FilmStrip size={22} /> },
   ] },
   { group: 'Crear', items: [
     { id: 'ideas', label: 'Ideas', icon: <Lightbulb size={22} /> },
@@ -88,7 +90,7 @@ function Shell() {
   const toggleMini = () => setMini((m) => { try { localStorage.setItem(MINI_KEY, m ? '0' : '1') } catch { /* nada */ } return !m })
   const nav = (t: Tab) => { setOpen(false); go(t) }
   const link = (t: { id: Tab; label: string; icon: React.ReactNode }) => (
-    <button key={t.id} className="side-link" aria-current={tab === t.id || (tab === 'video' && t.id === 'tablero') || (tab === 'idea' && t.id === 'ideas') || (tab === 'insp' && t.id === 'inspiracion') || (tab === 'hallazgo' && t.id === 'radar') ? 'page' : undefined} onClick={() => nav(t.id)} title={mini ? t.label : undefined}>
+    <button key={t.id} className="side-link" aria-current={tab === t.id || (tab === 'video' && t.id === 'videos') || (tab === 'idea' && t.id === 'ideas') || (tab === 'insp' && t.id === 'inspiracion') || (tab === 'hallazgo' && t.id === 'radar') ? 'page' : undefined} onClick={() => nav(t.id)} title={mini ? t.label : undefined}>
       {t.icon}<span className="side-label">{t.label}</span>
     </button>
   )
@@ -131,6 +133,7 @@ function Shell() {
         {tab === 'estadisticas' && <Estadisticas />}
         {tab === 'radar' && <Radar />}
         {tab === 'diario' && <Diario />}
+        {tab === 'videos' && <Videos />}
         {tab === 'ajustes' && <Ajustes go={go} />}
         {tab === 'video' && arg && <VideoPage key={arg} id={arg} go={go} />}
         {tab === 'idea' && arg && <IdeaPage key={arg} id={arg} go={go} />}

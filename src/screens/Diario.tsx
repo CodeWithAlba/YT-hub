@@ -27,14 +27,7 @@ export function Diario() {
         <p className="muted small" style={{ margin: 0 }}>Cosas sueltas de tu día, aunque parezcan pequeñas. De aquí salen ideas y ganchos que suenan a ti.</p>
       </header>
 
-      <a className="card idea-cta" href={CLAUDE_URL} target="_blank" rel="noreferrer">
-        <span className="idea-icon"><Microphone size={20} weight="fill" /></span>
-        <span className="stack" style={{ gap: 2, flex: 1 }}>
-          <b style={{ fontSize: 15.5 }}>Cuéntale tu día a Claude</b>
-          <span className="muted small">Hablando. Ella apunta aquí lo que tenga historia.</span>
-        </span>
-        <span className="muted">›</span>
-      </a>
+      <a className="btn secondary" style={{ alignSelf: 'flex-start', textDecoration: 'none' }} href={CLAUDE_URL} target="_blank" rel="noreferrer">Hablar con Claude</a>
 
       {items && !items.length && <p className="note">Aún vacío. Lo que le cuentes a Claude de tu día irá apareciendo aquí.</p>}
       {days.map((d) => (

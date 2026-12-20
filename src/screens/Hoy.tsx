@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import { supabase } from '../lib/supabase'
 import { CLAUDE_URL } from '../lib/claude'
 import { isNew, subsSince, useChannel } from '../lib/channel'
-import { ArrowUp, Check, GearSix, Microphone } from '@phosphor-icons/react'
+import { Check, GearSix } from '@phosphor-icons/react'
 import { useStore } from '../lib/store'
 import { DAY_KIND, localDay } from '../lib/plan'
 import { ENOUGH } from '../lib/flows'
@@ -217,11 +217,14 @@ function HomeCards({ go }: { go: (t: string) => void }) {
   const { videos, steps, ideas } = useStore()
   const [trend, setTrend] = useState<{ id: string; title: string; url: string | null; why: string | null } | null>(null)
   const [story, setStory] = useState<{ id: string; body: string } | null>(null)
+  const [ready, setReady] = useState(false)
   useEffect(() => {
-    supabase.from('radar_items').select('id, title, url, why').eq('status', 'nuevo').order('created_at', { ascending: false }).limit(1)
-      .then(({ data }) => setTrend(((data ?? []) as typeof trend[])[0] ?? null))
-    supabase.from('stories').select('id, body').order('day', { ascending: false }).limit(1)
-      .then(({ data }) => setStory(((data ?? []) as { id: string; body: string }[])[0] ?? null))
+    Promise.all([
+      supabase.from('radar_items').select('id, title, url, why').eq('status', 'nuevo').order('created_at', { ascending: false }).limit(1)
+        .then(({ data }) => setTrend(((data ?? []) as typeof trend[])[0] ?? null)),
+      supabase.from('stories').select('id, body').order('day', { ascending: false }).limit(1)
+        .then(({ data }) => setStory(((data ?? []) as { id: string; body: string }[])[0] ?? null)),
+    ]).finally(() => setReady(true))
   }, [])
   const active = videos.filter((v) => ACTIVE_ORDER.includes(v.status))
     .sort((a, b) => ACTIVE_ORDER.indexOf(a.status) - ACTIVE_ORDER.indexOf(b.status) || (a.publish_date ?? '9').localeCompare(b.publish_date ?? '9'))
@@ -235,6 +238,7 @@ function HomeCards({ go }: { go: (t: string) => void }) {
   if (story) cards.push({ key: 'story', label: 'De tu diario', title: story.body, foot: 'Puede ser un Short', emoji: '📖', tint: '#C9A27A', onClick: () => go('diario') })
   else if (freeIdea) cards.push({ key: 'idea', label: 'De tu banco de ideas', title: freeIdea.idea.replace(/^Short:\s*/i, ''), foot: 'Sin empezar', emoji: '💡', tint: '#E0B44C', onClick: () => go(`idea/${freeIdea.id}`) })
   if (next) cards.push({ key: 'next', label: 'Lo siguiente', title: next.title, foot: `Sale el ${nice(next.publish_date!)}`, emoji: next.kind === 'short' ? '📱' : '🎞️', tint: videoColor(next.id), onClick: () => openVideo(next.id) })
+  if (!ready) return <div className="home-cards">{[0, 1, 2, 3].map((i) => <span key={i} className="home-card ghost" style={{ ['--tilt' as string]: `${[-2.5, 1.5, -1.5, 2.5][i]}deg` }} />)}</div>
   if (!cards.length) return null
   return (
     <div className="home-cards">
@@ -252,19 +256,9 @@ function HomeCards({ go }: { go: (t: string) => void }) {
   )
 }
 
-/** La caja para hablar con Claude (abre la conversación) */
+/** Botón para hablar con Claude */
 function ClaudeBox() {
-  return (
-    <a className="claude-box" href={CLAUDE_URL} target="_blank" rel="noreferrer">
-      <span className="claude-box-text">Cuéntamelo como te salga. Una idea, algo de hoy, un vídeo que has visto…</span>
-      <span className="claude-box-row">
-        <span className="chip sm">Vídeo</span><span className="chip sm">Short</span><span className="chip sm">No sé</span>
-        <span style={{ flex: 1 }} />
-        <Microphone size={18} className="muted" />
-        <span className="claude-box-send"><ArrowUp size={16} weight="bold" /></span>
-      </span>
-    </a>
-  )
+  return <a className="btn claude-btn" href={CLAUDE_URL} target="_blank" rel="noreferrer">Hablar con Claude</a>
 }
 
 /** Fila de fases: cuántos vídeos hay en cada una */

@@ -58,11 +58,11 @@ export function Radar() {
       {weeks.map((w) => (
         <section key={w} className="stack" style={{ gap: 8 }}>
           <span className="eyebrow">Semana del {short(w)}</span>
-          <div className="card list-card">
+          <div className="radar-grid">
             {list.filter((i) => i.week === w).map((i) => (
-              <button key={i.id} className="list-row" style={{ alignItems: 'flex-start', gap: 12 }} onClick={() => navigate(`hallazgo/${i.id}`)}>
-                {thumbOf(i.url) ? <img src={thumbOf(i.url)!} alt="" className="radar-thumb" /> : <span className="radar-thumb empty">{KIND[i.kind].split(' ')[0]}</span>}
-                <span className="stack" style={{ gap: 4, flex: 1, minWidth: 0 }}>
+              <button key={i.id} className="radar-card" onClick={() => navigate(`hallazgo/${i.id}`)}>
+                {thumbOf(i.url) ? <img src={thumbOf(i.url)!.replace('mqdefault', 'hqdefault')} alt="" className="radar-img" /> : <span className="radar-img empty">{KIND[i.kind].split(' ')[0]}</span>}
+                <span className="stack" style={{ gap: 4, padding: '12px 14px 14px', minWidth: 0 }}>
                   <span className="muted" style={{ fontSize: 11.5, fontWeight: 600 }}>{KIND[i.kind]}</span>
                   <b className="list-title">{i.title}</b>
                   <Facts i={i} />

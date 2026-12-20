@@ -38,6 +38,14 @@ export function VideoPage({ id, go }: { id: string; go: (t: string) => void }) {
   const risky = plan.risky.some((v) => v.id === video.id)
   const color = videoColor(video.id)
   const shown = (entries ?? []).filter((e) => filter === 'todo' || e.kind === filter).sort((a, b) => (a.kind === 'ganchos' ? -1 : 0) - (b.kind === 'ganchos' ? -1 : 0))
+  const setBody = async (e: Entry, body: string) => {
+    setEntries((xs) => (xs ?? []).map((x) => (x.id === e.id ? { ...x, body } : x)))
+    await supabase.from('video_entries').update({ body, updated_at: new Date().toISOString() }).eq('id', e.id)
+  }
+  const newList = async (title: string, kind: Kind) => {
+    await supabase.from('video_entries').insert({ video_id: video.id, kind, title, body: '', sort: -1 })
+    load()
+  }
   const toggleCheck = async (e: Entry, line: number) => {
     const body = toggleLine(e.body, line)
     setEntries((xs) => (xs ?? []).map((x) => (x.id === e.id ? { ...x, body } : x)))
@@ -46,7 +54,7 @@ export function VideoPage({ id, go }: { id: string; go: (t: string) => void }) {
 
   return (
     <>
-      <button className="btn ghost sm" style={{ alignSelf: 'flex-start', marginLeft: -8 }} onClick={() => go('tablero')}><ArrowLeft size={16} /> Tablero</button>
+      <button className="btn ghost sm" style={{ alignSelf: 'flex-start', marginLeft: -8 }} onClick={() => go('videos')}><ArrowLeft size={16} /> Vídeos</button>
 
       <header className="stack" style={{ gap: 8 }}>
         <p className="eyebrow" style={{ color }}>{video.kind === 'short' ? '📱 Short' : '🎞️ Vídeo'} · {FLOW_LABEL[video.flow]}</p>
@@ -114,14 +122,12 @@ export function VideoPage({ id, go }: { id: string; go: (t: string) => void }) {
             ))}
           </div>
           {entries && !entries.some((e) => e.kind === 'ganchos') && (
-            <button className="card idea-cta" onClick={() => setEdit({ id: '', video_id: video.id, kind: 'ganchos', title: 'Ganchos', body: '[ ] \n[ ] \n[ ] ', sort: -1, source: 'alba', created_at: '' })}>
-              <span className="idea-icon" style={{ background: '#fff', color: 'var(--ink)', boxShadow: 'inset 0 0 0 1px var(--line)' }}>🪝</span>
-              <span className="stack" style={{ gap: 2, flex: 1 }}><b>Ganchos</b><span className="muted small">3-5 maneras de empezar el vídeo. Marca la que elijas. Claude te los propone cuando lo habléis.</span></span>
-              <Plus size={16} />
-            </button>
+            <button className="btn secondary sm" style={{ alignSelf: 'flex-start' }} onClick={() => newList('Ganchos', 'ganchos')}>🪝 Añadir lista de ganchos</button>
           )}
           {entries && !entries.length && <p className="note">Aquí irán los planes, decisiones y el guion de este vídeo. Cuando lo hables con Claude, lo apunta aquí.</p>}
-          {shown.map((e) => <EntryCard key={e.id} e={e} onEdit={() => setEdit(e)} onToggle={(line) => toggleCheck(e, line)} />)}
+          {shown.map((e) => isList(e)
+            ? <ListCard key={e.id} e={e} onEdit={() => setEdit(e)} onToggle={(line) => toggleCheck(e, line)} onChange={(body) => setBody(e, body)} />
+            : <EntryCard key={e.id} e={e} onEdit={() => setEdit(e)} onToggle={(line) => toggleCheck(e, line)} />)}
         </div>
       </div>
 
@@ -130,6 +136,51 @@ export function VideoPage({ id, go }: { id: string; go: (t: string) => void }) {
       </button>
       {edit && <EntryForm entry={edit === 'new' ? null : edit} preset={edit !== 'new' && !edit.id ? edit : null} videoId={video.id} next={(entries?.length ?? 0)} onClose={() => setEdit(null)} onSaved={load} />}
     </>
+  )
+}
+
+/** Una lista es un apunte de ganchos/pendientes o uno que solo tiene casillas */
+const isList = (e: Entry) => e.kind === 'ganchos' || e.kind === 'pendiente' || (e.body.trim() !== '' && e.body.split('\n').filter((l) => l.trim()).every((l) => /^\s*\[( |x|X)\]/.test(l) || l.startsWith('* ')))
+
+/** Lista simple: tocas para tachar, escribes para añadir, × para quitar */
+function ListCard({ e, onEdit, onToggle, onChange }: { e: Entry; onEdit: () => void; onToggle: (line: number) => void; onChange: (body: string) => void }) {
+  const [text, setText] = useState('')
+  const lines = e.body.split('\n')
+  const items = lines.map((l, i) => ({ l, i, m: l.match(/^\s*\[( |x|X)\]\s?(.*)$/) })).filter((x) => x.m && x.m[2].trim())
+  const notes = lines.filter((l) => l.startsWith('* ')).map((l) => l.slice(2))
+  const add = (ev: React.FormEvent) => {
+    ev.preventDefault(); const t = text.trim(); if (!t) return
+    const kept = lines.filter((l) => !/^\s*\[( |x|X)\]\s*$/.test(l))
+    const lastItem = kept.map((l) => /^\s*\[( |x|X)\]/.test(l)).lastIndexOf(true)
+    kept.splice(lastItem + 1, 0, `[ ] ${t}`)
+    onChange(kept.join('\n').replace(/^\n+/, '')); setText('')
+  }
+  const remove = (i: number) => onChange(lines.filter((_, j) => j !== i).join('\n'))
+  return (
+    <article className="card entry" style={{ gap: 6 }}>
+      <div className="between" style={{ alignItems: 'center', gap: 8 }}>
+        <span className="stack" style={{ gap: 1 }}>
+          <span className="muted small" style={{ fontWeight: 600 }}>{KIND[e.kind]}{e.source !== 'alba' ? ` · ${SOURCE_EMOJI[e.source]}` : ''}</span>
+          <b style={{ fontSize: 16 }}>{e.title || 'Lista'}</b>
+        </span>
+        <button className="icon-btn" onClick={onEdit} aria-label="Editar lista"><PencilSimple size={15} /></button>
+      </div>
+      {items.map(({ i, m }) => {
+        const on = m![1] !== ' '
+        return (
+          <div key={i} className="li-row">
+            <button className={`box ${on ? 'on' : ''}`} onClick={() => onToggle(i)} aria-label={on ? `Desmarcar: ${m![2]}` : `Marcar: ${m![2]}`}>{on && <Check size={14} weight="bold" />}</button>
+            <span className={on ? 'done' : ''} style={{ flex: 1, fontSize: 15 }}>{m![2]}</span>
+            <button className="li-x" onClick={() => remove(i)} aria-label={`Quitar: ${m![2]}`}>×</button>
+          </div>
+        )
+      })}
+      <form className="li-add" onSubmit={add}>
+        <Plus size={15} className="muted" />
+        <input value={text} onChange={(ev) => setText(ev.target.value)} placeholder="Añadir…" aria-label={`Añadir a ${e.title || 'la lista'}`} />
+      </form>
+      {notes.map((n, k) => <p key={k} className="muted small" style={{ margin: 0 }}>{n}</p>)}
+    </article>
   )
 }
 

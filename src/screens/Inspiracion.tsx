@@ -36,7 +36,7 @@ export function Inspiracion() {
   const [items, setItems] = useState<Insp[] | null>(null)
   const [cat, setCat] = useState<string | null>(null)
   const [who, setWho] = useState<Source | 'todas'>('todas')
-  const [fmt, setFmt] = useState<Format | 'todo'>('todo')
+  const fmt = 'todo' as Format | 'todo'
   const [edit, setEdit] = useState<Insp | 'new' | null>(null)
   const load = async () => {
     const { data } = await supabase.from('inspirations').select('id, category, title, url, note, source, format, image_url').order('created_at')
@@ -58,11 +58,6 @@ export function Inspiracion() {
           {CATEGORIES.map((c) => <button key={c.name} className="chip sm" aria-pressed={cat === c.name} onClick={() => setCat(c.name)}>{c.emoji} {c.name}</button>)}
         </div>
         <div className="row" style={{ gap: 8 }}>
-          <div className="seg sm" style={{ flex: 1 }}>
-            <button aria-pressed={fmt === 'todo'} onClick={() => setFmt('todo')}>Todo</button>
-            <button aria-pressed={fmt === 'video'} onClick={() => setFmt('video')}>🎞️ Vídeo</button>
-            <button aria-pressed={fmt === 'short'} onClick={() => setFmt('short')}>📱 Short</button>
-          </div>
           <select className="mini-select" value={who} onChange={(e) => setWho(e.target.value as Source | 'todas')} aria-label="De quién">
             <option value="todas">Todas</option>
             {(['alba', 'claude', 'vidiq'] as Source[]).map((s) => <option key={s} value={s}>{SOURCE_EMOJI[s]} {SOURCE_LABEL[s].replace('De ', '')}</option>)}
