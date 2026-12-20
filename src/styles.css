@@ -23,8 +23,8 @@
   -webkit-font-smoothing: antialiased;
 }
 * { box-sizing: border-box; }
-html, body { margin: 0; background: var(--bg); overflow-x: hidden; }
-body { overscroll-behavior-y: none; }
+html, body { margin: 0; background: var(--bg); overflow-x: clip; }
+html { overscroll-behavior-y: none; }
 button { font-family: inherit; color: inherit; }
 input, select, textarea { font-family: inherit; font-size: 16px; color: var(--ink); }
 button:focus:not(:focus-visible) { outline: none; }
